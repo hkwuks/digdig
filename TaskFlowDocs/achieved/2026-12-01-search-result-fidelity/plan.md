@@ -1,13 +1,13 @@
 # 搜索结果修复
 > Task version: v1
-> Status: checking
+> Status: completed
 
 ## Related Todos
 
-- Primary Todo accepted: no
-- TF-20261201-a00004（主项）：SearXNG 完整页计数、去重和按需翻页已通过回归和 HTTP 验证，待用户验收。
-- TF-20261201-a00006：重复输入只发起一次请求，混合大小写和内部空格分别保留，回归通过，待用户验收。
-- TF-20261201-a00005：Markdown 先展示答案；只有答案时显示正文，回归通过，待用户验收。
+- Primary Todo accepted: yes
+- TF-20261201-a00004（主项）：SearXNG 完整页计数、去重和按需翻页已通过回归和 HTTP 验证，用户在查看验证结果后要求提交 PR。
+- TF-20261201-a00006：重复输入只发起一次请求，混合大小写和内部空格分别保留，回归通过，用户在查看验证结果后要求提交 PR。
+- TF-20261201-a00005：Markdown 先展示答案；只有答案时显示正文，回归通过，用户在查看验证结果后要求提交 PR。
 
 ## Reference Pointers
 
@@ -56,6 +56,8 @@
 - 使用编译后的 CLI 和回环地址 HTTP 服务：输入重复的 test 查询并从第 2 页开始，只请求第 2、3 页；共接收 4 行，最终返回 A、B。直接答案位于网页链接之前；只有答案时保留正文。
 - 覆盖续页完全重复、空页、后端报错、内容近似去重和已满足条数立即停止。后端分页以本地 HTTP 响应验证，未调用线上搜索服务。
 - 修改层核对：页码和原始行计数来自真实搜索适配器；新增测试从 CLI 入口检查回执，没有改动既有测试的断言或计时阈值。
+
+已核对 CONTRIBUTING.md、.github/pull_request_template.md、CODEOWNERS 和 CI。目标为 hkwuks/digdig 的 main（远端 3fde61d）。PR 按模板五节填写三个复现、修复、命令与输出、行为变化和后续待办。
 
 ## Change Log
 

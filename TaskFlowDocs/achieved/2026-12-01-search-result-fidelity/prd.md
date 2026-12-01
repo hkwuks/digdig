@@ -1,6 +1,6 @@
 # 搜索结果计数、查询去重与直接答案
 > Task version: v1
-> Status: checking
+> Status: completed
 
 ## Task Kind
 
