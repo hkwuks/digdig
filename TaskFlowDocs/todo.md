@@ -1164,21 +1164,15 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## P2 · 去重后再截断 SearXNG 搜索结果
 
 - ID: TF-20261201-a00004
-- Status: inbox
-- Priority: P2
-- Owner: Unassigned
-- Source: user-request
-- Kind: defect
-- Added: 2026-12-01
-- Updated: 2026-12-01
+- Status: done
 - Goal: 后端返回 A、A、B、C 且 limit=2 时返回 A 和 B，received 应报告实际收到的 4 条。
-- Task: Not promoted.
-- Next action: 待排期。
+- Task: `TaskFlowDocs/achieved/2026-12-01-search-result-fidelity/`
+- Next action: None — completed and archived.
 
 ## P2 · 在默认 Markdown 中展示直接答案
 
 - ID: TF-20261201-a00005
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unassigned
 - Source: user-request
@@ -1187,12 +1181,12 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Updated: 2026-12-01
 - Goal: 后端只返回直接答案时，Markdown 应保留与 JSON 相同的答案文本。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: Markdown 直接答案验收完成，随本次 PR 交付。
 
 ## P2 · 一次调用中相同的查询只请求和计票一次
 
 - ID: TF-20261201-a00006
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unassigned
 - Source: user-request
@@ -1201,7 +1195,7 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Updated: 2026-12-01
 - Goal: qA、qB、qB 应与 qA、qB 发出相同的请求并产生相同的融合排名。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: 查询去重和排名验收完成，随本次 PR 交付。
 
 ## P2 · 避免重复引文挤占证据候选
 

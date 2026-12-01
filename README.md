@@ -922,7 +922,7 @@ No extra npm dependencies needed — Obscura is called via CLI. Auto-detected fr
 | `-e, --engines <list>` | Comma-separated list of search engines (e.g., `google,github`); `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl` and `jina` route to those providers instead of SearXNG |
 | `-c, --categories <list>` | Comma-separated list of categories (e.g., `it,science`) |
 | `-l, --limit <n>` | Maximum number of results (default: 10) |
-| `-p, --page <n>` | Page number for pagination |
+| `-p, --page <n>` | Requested page (starting page for SearXNG) |
 | `--lang <code>` | Language code (e.g., `en`, `zh`, `ja`) |
 | `--time <range>` | Time range: `day`, `week`, `month`, `year`, `all` |
 | `-f, --format <fmt>` | Output format: `md` (default) or `json` |
@@ -988,6 +988,8 @@ Run `dg init` for everyday use to save your settings in `~/digdig/digdig.config.
 The six direct providers use the `ollamaApiKey`, `deepseekApiKey`, `exaApiKey`, `tavilyApiKey`, `firecrawlApiKey`, and `jinaApiKey` fields. The wizard hides key input. Press Enter to skip a service or keep its saved key. When upgrading from environment-based configuration, enter the settings you use in this file.
 
 `dg --engines-list` reports provider configuration as `not_configured` or `unverified`: configuration is not proof of valid authentication, and external providers are not queried for a paid probe. SearXNG discovery may still request its `/config` endpoint. Search output includes `providerResults` per query and provider: `received` is the provider response count; `returned` is the number included after filtering, fusion and limits. A successful session call has already saved the returned results. Agents should use them before searching externally; zero results, failures, unsupported capabilities or an evidence gap can justify a follow-up. A session error can include `partialResults` and `sessionWrite: unconfirmed` so the caller can inspect and import rather than repeat a paid search.
+
+SearXNG reads further pages when the starting page has fewer than `--limit` usable, distinct results. It stops at an empty or repeated page. If a later page fails, the receipt identifies the failed page and keeps earlier results. `received` counts all rows fetched, including duplicates. Within a batch, queries that match after trimming surrounding whitespace run once in their original order. Markdown shows direct answers before web links.
 
 When you request a time range, language, category or page, `filterScope.requested` records the values. Under `filterScope.providers`, each route lists the fields it forwarded and the fields it skipped (`notForwarded`). An unsuccessful route lists mapped fields under `unconfirmed`. A successful request confirms transmission. Search engines can vary in how they apply the conditions.
 

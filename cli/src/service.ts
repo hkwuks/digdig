@@ -5,6 +5,8 @@ import { feedbackLog } from './feedback-log.js';
 
 import axios, { AxiosInstance } from 'axios';
 import { HttpsProxyAgent } from 'https-proxy-agent';
+import { dedupe, filterEmptyResults, resultUrlKey } from './deep/dedupe.js';
+import { mergeEnvelopeMetadata } from './deep/fuse.js';
 import { config } from './config.js';
 import { SearchError, searchErrorFromStatus } from './errors.js';
 
@@ -79,7 +81,8 @@ export interface SearchResponse {
     numberOfResults: number;
     results: SearchResult[];
     suggestions: string[];
-    answers: string[];
+    answers: Array<string | { answer?: string; [field: string]: unknown }>;
+    paginationError?: { page: number; code: string };
     corrections: string[];
     infoboxes: Array<{
         infobox: string;
@@ -197,6 +200,48 @@ export class SearXNGService {
 
     async search(options: SearchOptions): Promise<SearchResponse> {
         assertSearXNGConfig();
+        const first = await this.searchPage(options);
+        if (!options.limit || !first.results.length) return first;
+
+        const pages = [first];
+        const seenPages = new Set<string>();
+        const seen = { urls: new Set<string>(), contents: [] as string[] };
+        let current = first;
+        let page = options.page ?? 1;
+        let usable = 0;
+        let paginationError: SearchResponse['paginationError'];
+        while (current.results.length) {
+            usable += dedupe(filterEmptyResults(current.results), undefined, seen).length;
+            if (usable >= options.limit || page >= Number.MAX_SAFE_INTEGER) break;
+            // Some engines ignore pageno or cycle through an earlier set of URLs.
+            const pageKey = JSON.stringify(current.results.map(resultUrlKey).sort());
+            if (seenPages.has(pageKey)) break;
+            seenPages.add(pageKey);
+            page++;
+            try {
+                current = await this.searchPage({ ...options, page });
+                pages.push(current);
+            } catch (error) {
+                paginationError = { page, code: error instanceof SearchError ? error.code : 'SEARCH_FAILED' };
+                break;
+            }
+        }
+
+        if (pages.length === 1 && !paginationError) return first;
+        // All pages form one provider ranking. Keep the raw rows for the receipt
+        // and apply the display limit after fusion with the other providers.
+        const results = pages.flatMap(p => p.results);
+        return {
+            ...first, ...mergeEnvelopeMetadata(pages, null),
+            numberOfResults: Math.max(first.numberOfResults, results.length),
+            results,
+            corrections: [...new Set(pages.flatMap(p => p.corrections))],
+            infoboxes: pages.flatMap(p => p.infoboxes),
+            ...(paginationError && { paginationError }),
+        };
+    }
+
+    private async searchPage(options: SearchOptions): Promise<SearchResponse> {
         const params: Record<string, string> = {
             q: options.query,
             format: 'json'
@@ -240,20 +285,12 @@ export class SearXNGService {
                 score: item.score
             }));
 
-            // No filtering or deduplication here. `fuse.ts` runs both over every
-            // provider response before ranking, and doing it twice meant two
-            // places had to agree about what "one result" is. The provider's own
-            // `--limit` stays: it is this provider's API ceiling, not a display
-            // decision.
             feedbackLog('provider', 'ok', { provider: 'searxng', total: results.length, count: results.length, failed: 0 });
-            const limitedResults = options.limit && options.limit > 0
-                ? results.slice(0, options.limit)
-                : results;
 
             const searchResponse: SearchResponse = {
                 query: data.query || options.query,
-                numberOfResults: data.numberOfResults || limitedResults.length,
-                results: limitedResults,
+                numberOfResults: data.numberOfResults || results.length,
+                results,
                 suggestions: data.suggestions || [],
                 answers: data.answers || [],
                 corrections: data.corrections || [],

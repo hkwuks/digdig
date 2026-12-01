@@ -52,17 +52,13 @@ export function sourceKey(url: string): string | undefined {
     }
 }
 
-export function dedupeByUrl<T extends DedupItem>(items: T[]): T[] {
-    const seen = new Map<string, T>();
-
-    for (const item of items) {
-        const norm = resultUrlKey(item);
-        if (!seen.has(norm)) {
-            seen.set(norm, item);
-        }
-    }
-
-    return Array.from(seen.values());
+export function dedupeByUrl<T extends DedupItem>(items: T[], seen = new Set<string>()): T[] {
+    return items.filter(item => {
+        const key = resultUrlKey(item);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
 }
 
 const NGRAM_SIZE = 5;
@@ -101,9 +97,8 @@ function jaccardThreshold(left: string, right: string, threshold: number): numbe
         : threshold;
 }
 
-export function dedupeByJaccard<T extends DedupItem>(items: T[], threshold: number = 0.92): T[] {
+export function dedupeByJaccard<T extends DedupItem>(items: T[], threshold: number = 0.92, contents: string[] = []): T[] {
     const kept: T[] = [];
-    const contents: string[] = [];
 
     // ponytail: O(n^2) comparison is acceptable for bounded result batches; add candidate indexing if batches grow.
     for (const item of items) {
@@ -129,9 +124,11 @@ export function dedupeByJaccard<T extends DedupItem>(items: T[], threshold: numb
     return kept;
 }
 
-export function dedupe<T extends DedupItem>(items: T[], threshold: number = 0.92): T[] {
-    const urlDeduped = dedupeByUrl(items);
-    return dedupeByJaccard(urlDeduped, threshold);
+/** Pages from a single provider may share the same URL and text history. */
+export function dedupe<T extends DedupItem>(
+    items: T[], threshold: number = 0.92, seen?: { urls: Set<string>; contents: string[] }
+): T[] {
+    return dedupeByJaccard(dedupeByUrl(items, seen?.urls), threshold, seen?.contents);
 }
 
 /**
