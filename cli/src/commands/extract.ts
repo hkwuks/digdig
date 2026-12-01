@@ -5,7 +5,7 @@ import { ContentExtractor, ExtractedContent } from '../deep/extractor.js';
 import { createErrorEnvelope, createSuccessEnvelope } from '../protocol.js';
 import { SessionStateError } from '../deep/session-lock.js';
 import { getPendingExtractionResults, loadSessionResults, recordExtractionOutcome, resolveSessionPath } from '../deep/session.js';
-import { dedupe, resultUrlKey } from '../deep/dedupe.js';
+import { dedupe, pageUrlKey, resultUrlKey } from '../deep/dedupe.js';
 
 export interface ExtractOptions {
     urls?: string[];
@@ -31,15 +31,28 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
 
     const sessionDir = options.session ? resolveSessionPath(options.session) : undefined;
     let urls = options.urls ?? [];
+    let pendingIds: Set<string> | undefined;
     if (sessionDir && options.urls?.length) {
-        const known = new Set(loadSessionResults(sessionDir).map(result => resultUrlKey(result)));
-        const unknown = options.urls.find(url => !known.has(resultUrlKey({ url })));
+        const known = new Set(loadSessionResults(sessionDir).map(pageUrlKey));
+        const unknown = options.urls.find(url => !known.has(pageUrlKey({ url })));
         if (unknown) {
             console.log(JSON.stringify(createErrorEnvelope('UNKNOWN_SESSION_URL', `URL is not a result in this session: ${unknown}`), null, 2));
             return 1;
         }
     } else if (sessionDir) {
-        urls = getPendingExtractionResults(sessionDir).map(result => result.url).filter(url => !url.startsWith('file:'));
+        const pending = getPendingExtractionResults(sessionDir);
+        pendingIds = new Set(pending.map(result => result.id));
+        urls = pending.map(result => result.url).filter(url => !url.startsWith('file:'));
+    }
+
+    if (sessionDir) {
+        const pages = new Set<string>();
+        urls = urls.filter(url => {
+            const key = pageUrlKey({ url });
+            if (pages.has(key)) return false;
+            pages.add(key);
+            return true;
+        });
     }
 
     if (!urls.length) {
@@ -71,7 +84,7 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
         for (const url of urls) {
             if (!responded.has(resultUrlKey({ url }))) outcomes.push({ url, failure: { code: 'tool', message: 'Extractor returned no result' } });
         }
-        const session = sessionDir ? recordExtractionOutcome(sessionDir, outcomes) : undefined;
+        const session = sessionDir ? recordExtractionOutcome(sessionDir, outcomes, pendingIds) : undefined;
         const failures = outcomes.filter((outcome): outcome is { url: string; failure: NonNullable<ReturnType<typeof failureFrom>> } => 'failure' in outcome);
         const failed = failures.map(outcome => outcome.url);
         const rateLimited = failures.find(outcome => outcome.failure.retryAfterMs !== undefined);

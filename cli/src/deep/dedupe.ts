@@ -9,12 +9,12 @@ export interface DedupItem {
     imageUrl?: string;
 }
 
-function normalizeUrl(url: string): string {
+function normalizeUrl(url: string, keepFragment = false): string {
     try {
         const u = new URL(url);
         // Remove trailing slash, sort params, strip fragments
         u.pathname = u.pathname.replace(/\/$/, '') || '/';
-        u.hash = '';
+        if (!keepFragment) u.hash = '';
         u.searchParams.sort();
         return u.toString();
     } catch {
@@ -23,7 +23,7 @@ function normalizeUrl(url: string): string {
 }
 
 /** Keep a local document's chunk fragment, while normalizing all other URLs. */
-export function resultUrlKey(result: { url: string; source?: string }): string {
+export function pageUrlKey(result: { url: string; source?: string }): string {
     const normalized = normalizeUrl(result.url);
     if (result.source !== 'local' && !result.url.startsWith('file:')) return normalized;
 
@@ -32,6 +32,12 @@ export function resultUrlKey(result: { url: string; source?: string }): string {
     } catch {
         return result.url;
     }
+}
+
+/** The source page and image URL together identify an image discovery. */
+export function resultUrlKey(result: { url: string; source?: string; imageUrl?: string }): string {
+    const page = pageUrlKey(result);
+    return result.imageUrl ? JSON.stringify([page, normalizeUrl(result.imageUrl, true)]) : page;
 }
 
 /**
@@ -103,7 +109,7 @@ export function dedupeByJaccard<T extends DedupItem>(items: T[], threshold: numb
     // ponytail: O(n^2) comparison is acceptable for bounded result batches; add candidate indexing if batches grow.
     for (const item of items) {
         const content = item.content;
-        if (item.imageUrl && !content.trim()) {
+        if (item.imageUrl) {
             kept.push(item);
             continue;
         }

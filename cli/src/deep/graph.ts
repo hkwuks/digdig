@@ -66,10 +66,10 @@ export interface GraphEdgeAttrs {
     sourceSnapshotBinding?: Record<string, 'anchored' | 'current_match' | 'needs_check'>;
 }
 
-function generateId(prefix: string, value: string): string {
+function generateId(prefix: string, value: string, caseSensitive = false): string {
     const normalized = value.toLowerCase();
     const readable = normalized.replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '') || 'node';
-    const hash = createHash('sha256').update(normalized).digest('hex').slice(0, 16);
+    const hash = createHash('sha256').update(caseSensitive ? value : normalized).digest('hex').slice(0, 16);
     return `${prefix}:${readable.slice(0, 41)}_${hash}`;
 }
 
@@ -84,8 +84,8 @@ export function entityId(label: string): string {
 }
 
 /** Generate a node ID for a result */
-export function resultId(url: string): string {
-    return generateId('r', resultUrlKey({ url }));
+export function resultId(url: string, imageUrl?: string): string {
+    return generateId('r', resultUrlKey({ url, imageUrl }), Boolean(imageUrl));
 }
 
 /** Generate a node ID for a query */
@@ -140,7 +140,7 @@ function extractDomain(url: string): string {
 export function buildStructuralEdges(
     graph: DirectedGraph<GraphNodeAttrs, GraphEdgeAttrs>,
     query: string,
-    results: Array<{ url: string; title: string; rank?: number; origins?: GraphNodeAttrs['origins'] }>,
+    results: Array<{ id?: string; url: string; imageUrl?: string; title: string; rank?: number; origins?: GraphNodeAttrs['origins'] }>,
     round?: number
 ): void {
     const qId = queryId(query, round);
@@ -157,7 +157,7 @@ export function buildStructuralEdges(
 
     for (let i = 0; i < results.length; i++) {
         const r = results[i];
-        const rId = resultId(r.url);
+        const rId = r.id ?? resultId(r.url, r.imageUrl);
 
         // Ensure result node exists
         if (!graph.hasNode(rId)) {
@@ -165,6 +165,7 @@ export function buildStructuralEdges(
                 type: 'result',
                 label: r.title,
                 url: r.url,
+                ...(r.imageUrl && { imageUrl: r.imageUrl }),
                 title: r.title,
                 rank: r.rank ?? i + 1,
                 origins: r.origins ?? [],

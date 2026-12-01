@@ -994,6 +994,8 @@ SearXNG 从起始页开始读取，去重后的有效结果不足 `--limit` 时�
 | Jina | 语言偏好、页码，以及 general、news、images 中的一项 |
 | Ollama、DeepSeek | 仅查询和结果条数 |
 
+Jina 搜索按实际请求条数发送一次请求，上限为 20 条。Firecrawl 图片结果使用 `url` 保存来源页，`imageUrl` 保存图片地址。同一张图出现在两个来源页时分别保留；同一页重复出现同图时只计一次。
+
 如果某个服务无法表达完整的分类组合，dg 会跳过该服务的分类条件。直连服务在时间范围为 `all` 时省略日期参数。
 
 Jina 搜索的 `contentCompleteness: unverified` 表示正文完整性未确认；`--quality` 会提示可能受影响的历史记录，不改写会话。独立 Agent 的并发调用不会被自动拦截或跨进程去重。

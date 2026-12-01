@@ -484,7 +484,7 @@ describe('provider routing', () => {
                 time_range: 'month', filter_by_published_date: true, language: 'zh', filter_by_language: true, topic: 'news',
             });
             const jina = new URL(request.mock.calls.find(([url]) => url.includes('jina'))![0]);
-            expect(Object.fromEntries(jina.searchParams)).toEqual({ q: 'x & y', hl: 'zh', page: '3', type: 'news' });
+            expect(Object.fromEntries(jina.searchParams)).toEqual({ q: 'x & y', num: '10', hl: 'zh', page: '3', type: 'news' });
             expect(result.data.filterScope.providers).toEqual({
                 tavily: { forwarded: ['timeRange', 'language', 'categories'], notForwarded: ['page'] },
                 jina: { forwarded: ['language', 'page', 'categories'], notForwarded: ['timeRange'] },
