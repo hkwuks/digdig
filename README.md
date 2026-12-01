@@ -1002,6 +1002,8 @@ When you request a time range, language, category or page, `filterScope.requeste
 | Jina | Language preference, page and one of general, news or images |
 | Ollama, DeepSeek | Query and result limit only |
 
+Jina search sends the requested limit in a single request, up to 20 results. Firecrawl image results keep the source page in `url` and the image in `imageUrl`. The same image on different pages retains both sources; repeated copies of the same page and image count once.
+
 If a route cannot express the entire category selection, it skips that condition. An unrestricted time range (`all`) needs no date parameter on direct routes.
 
 Jina search content is marked `contentCompleteness: unverified`; `--quality` warns about possibly incomplete historic search bodies without changing them. Independent concurrent Agents are not intercepted or globally deduplicated.

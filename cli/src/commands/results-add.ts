@@ -56,6 +56,7 @@ export async function runResultsAdd(options: ResultsAddOptions): Promise<number>
         if (options.kind === 'search') {
             results.push({
                 url: item.url,
+                ...(typeof item.imageUrl === 'string' && item.imageUrl && { imageUrl: item.imageUrl }),
                 title: item.title,
                 contentType: 'search',
                 excerpt: typeof item.excerpt === 'string' ? item.excerpt : undefined,
@@ -74,6 +75,7 @@ export async function runResultsAdd(options: ResultsAddOptions): Promise<number>
         }
         results.push({
             url: item.url,
+            ...(typeof item.imageUrl === 'string' && item.imageUrl && { imageUrl: item.imageUrl }),
             title: item.title,
             contentType: 'extracted',
             content: item.content,

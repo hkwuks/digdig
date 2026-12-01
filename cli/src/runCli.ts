@@ -1,7 +1,7 @@
 import { installedFirecrawlStatus, installedFirecrawlSearch } from './deep/installed-firecrawl.js';
 import { installedTavilySearch, installedTavilyStatus } from './deep/installed-tavily.js';
 import { directFilters, isTimeRange, type FilterKey, type NativeParams, type SearchFilters } from './search-filters.js';
-import { externalSearch } from './external-search.js';
+import { externalSearch, searchLimits } from './external-search.js';
 import { feedbackLog, feedbackError } from './feedback-log.js';
 /**
  * SearXNG CLI - CLI Runner (Commander-based)
@@ -379,10 +379,10 @@ const PROVIDER_IMPLS: Record<ExternalProvider, {
         maxResults: DEEPSEEK_MAX_RESULTS,
         search: (query, limit) => new DeepSeekService({ apiKey: config.deepseekApiKey }).search({ query, limit }),
     },
-    exa: { maxResults: 100, search: (query, limit, params) => externalSearch('exa', config.exaApiKey, query, limit, params) },
-    tavily: { maxResults: 20, search: (query, limit, params) => externalSearch('tavily', config.tavilyApiKey, query, limit, params) },
-    firecrawl: { maxResults: 100, search: (query, limit, params) => externalSearch('firecrawl', config.firecrawlApiKey, query, limit, params) },
-    jina: { maxResults: 5, search: (query, limit, params) => externalSearch('jina', config.jinaApiKey, query, limit, params) },
+    exa: { maxResults: searchLimits.exa, search: (query, limit, params) => externalSearch('exa', config.exaApiKey, query, limit, params) },
+    tavily: { maxResults: searchLimits.tavily, search: (query, limit, params) => externalSearch('tavily', config.tavilyApiKey, query, limit, params) },
+    firecrawl: { maxResults: searchLimits.firecrawl, search: (query, limit, params) => externalSearch('firecrawl', config.firecrawlApiKey, query, limit, params) },
+    jina: { maxResults: searchLimits.jina, search: (query, limit, params) => externalSearch('jina', config.jinaApiKey, query, limit, params) },
 };
 
 const hostSearchHint = 'If your Agent host offers the requested source, call its search tool. To save those results, pipe them to dg results-add <session> --kind search --tool <tool> --query "<query>" --data-stdin.';

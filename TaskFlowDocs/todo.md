@@ -1322,3 +1322,32 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 再次运行 dg init 时，默认引擎和允许引擎列表的提示应清楚对应保留、清空或重设的实际行为。
 - Task: Not promoted.
 - Next action: 待排期。
+
+## P2 · 按来源页和图片地址区分图片搜索结果
+
+- ID: TF-20261201-1965a6
+- Status: in_progress
+- Priority: P2
+- Owner: Unknown
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: P2 · 按来源页和图片地址区分图片搜索结果，保持融合和会话记录一致
+- Task: `TaskFlowDocs/2026-12-01-image-identity-jina-limit/`
+- Initial files: plan.md=3eef84fbcfc573ef842df3fb096c4496227e89c0868df307174bf34a3d106dfc prd.md=412bb95d2870c05c86f8cecbca47e5fd8c72b39746dac3615b8b588348c58766
+- Next action: 本地验证已通过，待验收。
+
+## P2 · 向 Jina 搜索接口转发实际结果条数并验证请求回执
+
+- ID: TF-20261201-dd5a28
+- Status: in_progress
+- Priority: P2
+- Owner: Unknown
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: P2 · 向 Jina 搜索接口转发实际结果条数并验证请求回执
+- Task: `TaskFlowDocs/2026-12-01-image-identity-jina-limit/`
+- Next action: 本地验证已通过，待验收。

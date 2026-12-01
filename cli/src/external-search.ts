@@ -7,7 +7,7 @@ type Provider = 'exa' | 'tavily' | 'firecrawl' | 'jina';
 const endpoints: Record<Provider, string> = {
     exa: 'https://api.exa.ai/search', tavily: 'https://api.tavily.com/search', firecrawl: 'https://api.firecrawl.dev/v2/search', jina: 'https://s.jina.ai/',
 };
-const limits: Record<Provider, number> = { exa: 100, tavily: 20, firecrawl: 100, jina: 5 };
+export const searchLimits: Record<Provider, number> = { exa: 100, tavily: 20, firecrawl: 100, jina: 20 };
 
 function searchContent(provider: Provider, item: Record<string, unknown>): string {
     if (provider === 'exa') {
@@ -20,13 +20,14 @@ function searchContent(provider: Provider, item: Record<string, unknown>): strin
 }
 
 export async function externalSearch(provider: Provider, apiKey: string, query: string, limit: number, params: NativeParams = {}): Promise<SearchResponse> {
-    const count = Math.min(limit, limits[provider]);
+    const count = Math.min(limit, searchLimits[provider]);
     const body = provider === 'exa' ? { query, numResults: count, type: 'auto', contents: { highlights: true } }
         : provider === 'tavily' ? { query, max_results: count, search_depth: 'basic' }
         : { query, limit: count };
     const url = new URL(endpoints[provider]);
     if (provider === 'jina') {
         url.searchParams.set('q', query);
+        url.searchParams.set('num', String(count));
         for (const [name, value] of Object.entries(params)) url.searchParams.set(name, String(value));
     }
     let response: Response;

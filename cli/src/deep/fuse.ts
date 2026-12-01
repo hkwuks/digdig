@@ -26,7 +26,7 @@ export interface FusionInput {
      * never displayed, so the stored body, status and round on a `SessionResult`
      * are irrelevant here and the type stays minimal.
      */
-    sessionSnapshot?: Array<{ url: string; source?: string }>;
+    sessionSnapshot?: Array<{ url: string; source?: string; imageUrl?: string }>;
     /** When true, only results this invocation produced are displayed. */
     onlyCurrent: boolean;
     limit: number;
@@ -66,7 +66,7 @@ function sanitize(results: SearchResult[]): SearchResult[] {
     return dedupe(filterEmptyResults(results));
 }
 
-function toRanking(results: ReadonlyArray<{ url: string; source?: string }>): RrfInputItem[] {
+function toRanking(results: ReadonlyArray<{ url: string; source?: string; imageUrl?: string }>): RrfInputItem[] {
     // Within one ranking an id must be unique, or RRF counts it twice: it scores
     // by array position, and the same id at two positions earns two terms.
     const seen = new Set<string>();

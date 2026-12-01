@@ -8,7 +8,7 @@ import { createHash } from 'crypto';
 import { isAbsolute, join, relative, resolve } from 'path';
 import { DirectedGraph, MultiDirectedGraph } from 'graphology';
 import { buildStructuralEdges, deserializeGraph, graphStats, GraphEdgeAttrs, GraphNodeAttrs, resultId, serializeGraph } from './graph.js';
-import { resultUrlKey } from './dedupe.js';
+import { pageUrlKey, resultUrlKey } from './dedupe.js';
 import { getDefaultSessionRoot, loadSessionMeta, SessionMeta } from '../commands/session.js';
 import { assertClaimsStoreReadable, loadClaims, loadEvidences, loadReviews, saveClaims, saveEvidences, saveReviews } from '../claims/store.js';
 import { SessionStateError } from './session-lock.js';
@@ -38,6 +38,7 @@ export interface SessionResult {
     id: string;
     revision: number;
     url: string;
+    imageUrl?: string;
     title: string;
     contentType: ResultContentType;
     excerpt?: string;
@@ -66,6 +67,7 @@ export interface SessionResult {
 
 export interface SessionResultInput {
     url: string;
+    imageUrl?: string;
     title: string;
     contentType?: ResultContentType;
     excerpt?: string;
@@ -171,7 +173,7 @@ function makeResult(input: SessionResultInput, round?: number): SessionResult {
     const now = Date.now();
     const result: SessionResult = {
         ...input,
-        id: resultId(input.url),
+        id: resultId(input.url, input.imageUrl),
         revision: 1,
         url: input.url,
         title: input.title,
@@ -424,6 +426,7 @@ export function appendSessionResults(
         const incrementRound = allocatedRound === undefined && newResults.some(needsRound);
         const round = incrementRound ? currentRounds + 1 : Math.max(currentRounds, allocatedRound ?? 0, newResults.length ? 1 : 0);
         const byKey = new Map(results.map(result => [resultUrlKey(result), result]));
+        const usedIds = new Set(results.map(result => result.id));
         let added = 0;
         let updated = 0;
         const approvedResults: SessionResult[] = [];
@@ -440,6 +443,11 @@ export function appendSessionResults(
                 : Math.max(1, allocatedRound ?? round);
             if (!existing) {
                 const created = makeResult(input, importRound);
+                // A saved discovery may already own the historical page-only ID.
+                if (usedIds.has(created.id)) {
+                    created.id += '_' + createHash('sha256').update(key).digest('hex').slice(0, 16);
+                }
+                usedIds.add(created.id);
                 byKey.set(key, created);
                 added++;
                 continue;
@@ -755,17 +763,19 @@ export function setSkipped(sessionDir: string, selections: ApprovalSelection[], 
 
 export function recordExtractionOutcome(
     sessionDir: string,
-    outcomes: Array<{ url: string; content?: string; title?: string; excerpt?: string; byline?: string; siteName?: string; length?: number; extractedAt?: number; extractor?: string; failure?: ResultFailure }>
+    outcomes: Array<{ url: string; content?: string; title?: string; excerpt?: string; byline?: string; siteName?: string; length?: number; extractedAt?: number; extractor?: string; failure?: ResultFailure }>,
+    pendingIds?: ReadonlySet<string>
 ): { updated: number; failed: number; total: number } {
     return withSessionLock(sessionDir, () => {
         const state = readResultsFile(sessionDir);
         const results = state?.data.results ?? [];
-        const byKey = new Map(results.map(result => [resultUrlKey(result), result]));
+        const byPage = new Map(outcomes.map(outcome => [pageUrlKey(outcome), outcome]));
         let updated = 0;
         let failed = 0;
-        for (const outcome of outcomes) {
-            const result = byKey.get(resultUrlKey({ url: outcome.url }));
-            if (!result) continue;
+        for (const result of results) {
+            if (pendingIds && (!pendingIds.has(result.id) || !isPendingExtraction(result))) continue;
+            const outcome = byPage.get(pageUrlKey(result));
+            if (!outcome) continue;
             if (outcome.failure) {
                 if (outcome.failure.retryAfterMs === undefined) result.failureCount = (result.failureCount ?? 0) + 1;
                 result.lastFailedAt = Date.now();
@@ -782,7 +792,7 @@ export function recordExtractionOutcome(
             result.content = outcome.content;
             result.extractor = outcome.extractor || 'default';
             result.extractedAt = outcome.extractedAt ?? Date.now();
-            result.title = outcome.title || result.title;
+            if (!result.imageUrl && outcome.title) result.title = outcome.title;
             if (outcome.excerpt?.trim()) result.excerpt = outcome.excerpt;
             if (outcome.byline !== undefined) result.byline = outcome.byline;
             if (outcome.siteName !== undefined) result.siteName = outcome.siteName;
@@ -850,12 +860,12 @@ function writeSessionGraph(sessionDir: string, graph: DirectedGraph<GraphNodeAtt
 }
 
 function buildApprovedStructuralEdges(graph: DirectedGraph<GraphNodeAttrs, GraphEdgeAttrs>, approved: SessionResult[]): void {
-    const groups = new Map<string, { query: string; round?: number; results: Array<{ url: string; title: string; origins: ResultOrigin[] }> }>();
+    const groups = new Map<string, { query: string; round?: number; results: SessionResult[] }>();
     for (const result of approved) {
         for (const origin of result.origins) {
             const key = `${origin.round ?? ''}\0${origin.query}`;
             const group = groups.get(key) ?? { query: origin.query, round: origin.round, results: [] };
-            group.results.push({ url: result.url, title: result.title, origins: result.origins });
+            group.results.push(result);
             groups.set(key, group);
         }
     }
@@ -902,7 +912,7 @@ export function updateSessionGraph(sessionDir: string, query: string, results: S
     return mutateSessionGraph(sessionDir, graph => {
         const beforeNodes = graph.order;
         const beforeEdges = graph.size;
-        buildStructuralEdges(graph, query, verified.map(result => ({ url: result.url, title: result.title, origins: result.origins })), round);
+        buildStructuralEdges(graph, query, verified, round);
         return { nodesAdded: graph.order - beforeNodes, edgesAdded: graph.size - beforeEdges };
     });
 }
