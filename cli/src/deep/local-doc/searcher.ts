@@ -9,13 +9,11 @@
 import { resolve } from 'path';
 import { count, search as oramaSearch } from '@orama/orama';
 import { distance as levenshtein } from 'fastest-levenshtein';
-import { scanFiles } from './scanner.js';
 import {
-  buildIndexFromScannedFiles,
-  getIndexMemoryBudget,
   getIndexMeta,
   hasIndex,
   loadIndex,
+  refreshIndex,
   refreshIndexIfStale,
 } from './indexer.js';
 import { DEFAULT_BOOST } from './types.js';
@@ -77,13 +75,8 @@ export async function docSearch(opts: DocSearchOptions): Promise<DocSearchResult
 
   // Auto-index if needed
   if (!hasIndex(absPath)) {
-    const memoryBudgetBytes = getIndexMemoryBudget();
     try {
-      await buildIndexFromScannedFiles(
-        absPath,
-        scanFiles(absPath, { maxFileSize: Math.min(10 * 1024 * 1024, Math.floor(memoryBudgetBytes / 8)) }),
-        memoryBudgetBytes
-      );
+      await refreshIndex(absPath);
     } catch (err) {
       if ((err as { code?: string }).code === 'NO_INDEXABLE_FILES') {
         throw Object.assign(
@@ -224,14 +217,17 @@ export async function docSearch(opts: DocSearchOptions): Promise<DocSearchResult
 
 /**
  * Fallback when BM25 returns zero: match query words against document titles
- * using Levenshtein distance ≤ 2. Returns at most topK results.
+ * using bounded edit distance. Short Han words need a closer match.
  */
 async function fuzzyTitleFallback(
   db: any,
   query: string,
   topK: number,
 ): Promise<Array<{ id: string; score: number; document: any }>> {
-  const qWords = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const qWords = query.toLowerCase().split(/\s+/).filter(Boolean).map(word => ({
+    word,
+    maxEdits: /\p{Script=Han}/u.test(word) ? Math.min(2, Math.floor(Array.from(word).length / 3)) : 2,
+  }));
   if (qWords.length === 0) return [];
 
   const docs = (await oramaSearch(db, { limit: count(db) })).hits.map(hit => hit.document);
@@ -245,13 +241,13 @@ async function fuzzyTitleFallback(
 
     let matched = 0;
     let totalDist = 0;
-    for (const qw of qWords) {
+    for (const { word, maxEdits } of qWords) {
       let best = Infinity;
       for (const tw of tWords) {
-        const d = levenshtein(qw, tw);
+        const d = levenshtein(word, tw);
         if (d < best) best = d;
       }
-      if (best <= 2) { matched++; totalDist += best; }
+      if (best <= maxEdits) { matched++; totalDist += best; }
     }
     // At least half the query words must find a fuzzy match
     if (matched >= Math.ceil(qWords.length / 2)) {

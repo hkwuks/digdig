@@ -80,20 +80,34 @@ function agreementLabel(votes: SearchResult['votes']): string {
     return ` [${votes.length} engines: ${parts.join(', ')}]`;
 }
 
-/**
- * Says so when a filter was asked for but no per-engine confirmation exists.
- *
- * `--time` and `--lang` go to SearXNG as one request parameter, and which
- * engines honour them is the server's business — the payload never reports
- * per-engine filter support. Printing a filtered-looking result set without this
- * note would let a caller assume the constraint held everywhere.
- */
-function filterScopeNote(data: any): string {
-    const requested: string[] = [];
-    if (data.timeRange) requested.push(`time=${data.timeRange}`);
-    if (data.language) requested.push(`lang=${data.language}`);
-    if (requested.length === 0) return '';
-    return `*Filter (${requested.join(', ')}) was sent as one request parameter; whether every engine applied it is not reported.*`;
+interface FilterScope {
+    requested: { timeRange?: string; language?: string; page?: number; categories?: string[] };
+    forwardedBy: string[];
+    unsupportedBy: string[];
+}
+
+function searchFilterScope(options: FilterScope['requested'], attempts: SearchAttempt[]): { filterScope?: FilterScope } {
+    const requested = {
+        ...(options.timeRange && { timeRange: options.timeRange }),
+        ...(options.language && { language: options.language }),
+        ...(options.page !== undefined && { page: options.page }),
+        ...(options.categories?.length && { categories: options.categories }),
+    };
+    if (!Object.keys(requested).length || !attempts.length) return {};
+    // Only SearXNG accepts these options in dg. A response confirms forwarding,
+    // but cannot confirm which engines behind SearXNG honored the request.
+    const forwardedBy = attempts.some(a => a.provider === 'searxng' && a.status === 'ok') ? ['searxng'] : [];
+    const unsupportedBy = [...new Set(attempts.map(a => a.provider).filter(p => p !== 'searxng'))];
+    return { filterScope: { requested, forwardedBy, unsupportedBy } };
+}
+
+function filterScopeNote(scope?: FilterScope): string {
+    if (!scope) return '';
+    const entries = Object.entries(scope.requested).map(([key, value]) => `${key}=${value}`).join(', ');
+    const lines = [];
+    if (scope.forwardedBy.length) lines.push(`${scope.forwardedBy.join(', ')} forwarded ${entries}; individual engine support is unconfirmed.`);
+    if (scope.unsupportedBy.length) lines.push(`${scope.unsupportedBy.join(', ')} did not forward ${entries}.`);
+    return lines.join('\n');
 }
 
 function formatAsMarkdown(data: any): string {
@@ -154,7 +168,7 @@ function formatAsMarkdown(data: any): string {
         lines.push('');
     }
 
-    const note = filterScopeNote(data);
+    const note = filterScopeNote(data.filterScope);
     if (note) {
         lines.push(note);
         lines.push('');
@@ -498,6 +512,10 @@ async function runSearchInner(
         console.log(JSON.stringify(createErrorEnvelope('INVALID_LIMIT', 'Limit must be a positive safe integer'), null, 2));
         return 1;
     }
+    if (options.page !== undefined && (!Number.isSafeInteger(options.page) || options.page <= 0)) {
+        console.log(JSON.stringify(createErrorEnvelope('INVALID_PAGE', 'Page must be a positive safe integer'), null, 2));
+        return 1;
+    }
     const queries = options.queries || (options.query ? [options.query] : []);
 
     if (queries.length === 0) {
@@ -770,6 +788,7 @@ async function runSearchInner(
         const providerResults = summarizeAttempts(attempts, returnedKeys);
         const displayData = {
             providerResults,
+            ...searchFilterScope(options, attempts),
             query: queries.length > 1 ? queries.join(' · ') : queries[0],
             queries,
             // The deduplicated candidate pool, not a sum of provider self-reports
@@ -779,9 +798,7 @@ async function runSearchInner(
             answers: meta.answers,
             suggestions: meta.suggestions,
             unresponsiveEngines: meta.unresponsiveEngines,
-            // Carried so the display layer can say the filter's reach is
-            // unconfirmed. Not part of the result ranking — it describes the
-            // request, not any individual result.
+            // Original request values. filterScope reports forwarding by provider.
             ...(options.timeRange ? { timeRange: options.timeRange } : {}),
             ...(options.language ? { language: options.language } : {}),
             // Absent when nothing was capped, so a request the providers could
@@ -811,6 +828,7 @@ async function runSearchInner(
             const partialResults = attempts.flatMap(attempt => attempt.status === 'ok' ? attempt.response.results : []);
             const details = attempts.length ? {
                 providerResults: summarizeAttempts(attempts, new Set(partialResults.map(result => resultUrlKey(result)))),
+                ...searchFilterScope(options, attempts),
                 partialResults, sessionWrite: 'unconfirmed',
             } : undefined;
             console.log(JSON.stringify(createErrorEnvelope(error.code, error.message, { retryable: error.code === 'SESSION_BUSY', details }), null, 2));
@@ -825,7 +843,7 @@ async function runSearchInner(
             const envelope = createErrorEnvelope(error.code, error.message, {
                 retryable: error.retryable,
                 hint: error.code === 'CONFIG_MISSING' ? `${error.hint} ${hostSearchHint}` : error.hint,
-                details: { provider: error.provider, ...(error.status === undefined ? {} : { status: error.status }), ...(attempts.length ? { providerResults: summarizeAttempts(attempts, new Set()) } : {}) },
+                details: { provider: error.provider, ...(error.status === undefined ? {} : { status: error.status }), ...(attempts.length ? { providerResults: summarizeAttempts(attempts, new Set()) } : {}), ...searchFilterScope(options, attempts) },
             });
             console.log(JSON.stringify(envelope, null, 2));
             return 1;
@@ -834,7 +852,7 @@ async function runSearchInner(
         const envelope = createErrorEnvelope(
             'SEARCH_FAILED',
             attempts.length ? 'Search request failed' : error instanceof Error ? error.message : 'Search request failed',
-            attempts.length ? { details: { providerResults: summarizeAttempts(attempts, new Set()) } } : {},
+            attempts.length ? { details: { providerResults: summarizeAttempts(attempts, new Set()), ...searchFilterScope(options, attempts) } } : {},
         );
         console.log(JSON.stringify(envelope, null, 2));
         return 1;
@@ -878,7 +896,7 @@ export function createProgram(argv: string[] = []): Command {
         .option('-e, --engines <engines>', `Comma-separated list of search engines; "${EXTERNAL_PROVIDERS.join('"/"')}" route to non-SearXNG providers`)
         .option('-c, --categories <cats>', 'Comma-separated list of categories')
         .option('-l, --limit <n>', 'Maximum number of results', parseLimit)
-        .option('-p, --page <n>', 'Page number for pagination', val => parseInt(val, 10))
+        .option('-p, --page <n>', 'Page number for pagination', parseLimit)
         .option('--lang <code>', 'Language code (e.g., en, zh, ja)')
         .option('--time <range>', 'Time range: day, week, month, year, all')
         .option('-f, --format <fmt>', 'Output format: md (default), json')

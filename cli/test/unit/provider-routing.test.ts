@@ -434,6 +434,39 @@ describe('provider routing', () => {
         expect(order).toContain('https://provider-a.test');
     });
 
+    it('reports filter forwarding separately for a direct API and SearXNG', async () => {
+        config.exaApiKey = 'fixture';
+        const request = vi.fn().mockImplementation(async () => Response.json({ results: [] }));
+        vi.stubGlobal('fetch', request);
+        try {
+            const service = stubSxng();
+            const args = ['q', '-e', 'exa,google', '--time', 'day', '--lang', 'zh', '--page', '2', '-c', 'news'];
+            const requested = { timeRange: 'day', language: 'zh', page: 2, categories: ['news'] };
+            const envelope = await run([...args, '--format', 'json'], service);
+            expect(envelope.data.filterScope).toEqual({ requested, forwardedBy: ['searxng'], unsupportedBy: ['exa'] });
+            expect(service.search).toHaveBeenCalledWith(expect.objectContaining(requested));
+            expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
+                query: 'q', numResults: 10, type: 'auto', contents: { highlights: true },
+            });
+            const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+            await runCli([...args, '--format', 'md'], service as never);
+            const md = String(output.mock.lastCall![0]);
+            expect(md).toContain('searxng forwarded');
+            expect(md).toContain('exa did not forward');
+            expect(md).toContain('page=2');
+        } finally { vi.unstubAllGlobals(); }
+    });
+
+    it('omits filter metadata for an ordinary search and reports direct-only pagination', async () => {
+        config.deepseekApiKey = 'fixture';
+        const service = stubSxng();
+        const plain = await run(['q', '-e', 'deepseek', '--format', 'json'], service);
+        expect(plain.data).not.toHaveProperty('filterScope');
+        const paged = await run(['q', '-e', 'deepseek', '--page', '2', '--format', 'json'], service);
+        expect(paged.data.filterScope).toEqual({ requested: { page: 2 }, forwardedBy: [], unsupportedBy: ['deepseek'] });
+        expect(service.search).not.toHaveBeenCalled();
+    });
+
     it('merges DeepSeek and SearXNG results when both are selected', async () => {
         config.deepseekApiKey = 'k';
         const service = stubSxng();

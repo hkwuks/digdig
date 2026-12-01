@@ -216,7 +216,7 @@ export class SearXNGService {
             params.time_range = options.timeRange;
         }
 
-        if (options.page && options.page > 1) {
+        if (options.page !== undefined) {
             params.pageno = String(options.page);
         }
 

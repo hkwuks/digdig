@@ -34,6 +34,7 @@ export interface IndexLocation {
     partial: boolean;
     memoryBudgetBytes: number;
     tokenizer: string;
+    chunkFormat: number;
     source?: IndexSourceMetadata;
   };
 }

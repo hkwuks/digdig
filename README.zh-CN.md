@@ -981,6 +981,8 @@ dg 也可复用已认证的 Tavily 或官方 Firecrawl CLI。Tavily CLI 支持�
 
 `dg --engines-list` 的 `providers` 区分 `not_configured` 与 `unverified`：后者只表示已配置或本机工具可启动，不代表密钥有效；不会向外部搜索服务发送付费探测。SearXNG 的引擎发现仍可能访问其 `/config`。实际搜索返回的 `providerResults` 按查询和工具报告成功/失败、`received`（服务返回数量）和 `returned`（过滤、融合和限制后返回数量）；同时指定会话并成功写入时，返回结果已在该会话中。Agent 应先使用这些结果，只有零结果、失败、不支持或仍有证据缺口时才考虑补充外部搜索；主动刷新和独立验证仍可按需进行。会话写入失败时，`partialResults` 可帮助恢复已获得的结果，`sessionWrite: unconfirmed` 表示需先检查会话，不要直接重复请求。
 
+指定时间、语言、分类或页码时，搜索 JSON 会附带 `filterScope`。`requested` 记录请求值，`forwardedBy` 列出收到这些参数并返回响应的服务，`unsupportedBy` 列出按原查询执行且当前无法转发这些参数的直连服务。SearXNG 背后各引擎实际采用了哪些条件，需结合结果判断。
+
 Jina 搜索的 `contentCompleteness: unverified` 表示正文完整性未确认；`--quality` 会提示可能受影响的历史记录，不改写会话。独立 Agent 的并发调用不会被自动拦截或跨进程去重。
 
 引擎选择依次使用显式 `--engines`、`defaultEngine`、`allowedEngines`；均为空时由后端选择默认引擎。非空允许列表也会约束默认引擎。外部提供商通常需要 API 密钥，且可能产生费用；已安装的 Tavily CLI 也可以使用其无密钥模式。
