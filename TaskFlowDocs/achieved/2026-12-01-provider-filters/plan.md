@@ -1,6 +1,6 @@
 # P1 · 搜索条件转发及验证
 > Task version: v1
-> Status: checking
+> Status: completed
 
 ## Reference Pointers
 
@@ -59,6 +59,13 @@
 - Firecrawl 图片结果原本在汇总时因正文空白被丢弃。适配器现在分别保留来源页和图片 URL，两张有标题但无正文的图片均能通过完整搜索入口。普通文字结果沿用原有正文要求。
 - 本次使用模拟上游响应检查适配器合同，未使用个人密钥验证线上搜索质量。上游是否实际执行了每个筛选条件仍取决于服务。
 - 首次 P1 变更的本地检查点为 `4f4c65a`。本次在项目专用 worktree 内修订；用户验收后可归档。
+
+## PR 提交核对
+
+- 用户在查看三项修复和 914 项测试的验证结果后要求提交 PR。
+- 目标仓库为 `hkwuks/digdig`，目标分支为 `main`。提交前已核对远端基线 `5aa51a6` 与本地一致。
+- 按 `.github/pull_request_template.md` 的五节填写。背景列出三个可复现的问题，改动说明字段映射、中文标题和段落切分，验证记录命令和结果，兼容性说明旧索引和回执，范围说明其余 12 项待办。
+- 依照 `CONTRIBUTING.md`、`.github/CODEOWNERS` 和 `.github/workflows/ci.yml` 将本地修复送交评审，检查 Node 24.15.0 与 24.x 构建和测试。
 
 ## Change Log
 

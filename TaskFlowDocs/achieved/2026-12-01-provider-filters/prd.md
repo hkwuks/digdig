@@ -1,6 +1,6 @@
 # P1 · 按服务转发并报告搜索条件
 > Task version: v1
-> Status: checking
+> Status: completed
 
 ## Goal
 

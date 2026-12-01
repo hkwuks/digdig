@@ -1128,16 +1128,10 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## P1 · 按服务报告实际发送的搜索条件
 
 - ID: TF-20261201-a00001
-- Status: in_progress
-- Priority: P1
-- Owner: Codex
-- Source: user-request
-- Kind: defect
-- Added: 2026-12-01
-- Updated: 2026-12-01
+- Status: done
 - Goal: 各适配器按服务和条件映射实际出站参数，并在 JSON 和 Markdown 逐项报告。验收包含时间、语言、分类、分页、混合搜索和官方 CLI 路线。
-- Task: `TaskFlowDocs/2026-12-01-provider-filters/`
-- Next action: Complete PRD / Spec / Plan and request approval.
+- Task: `TaskFlowDocs/achieved/2026-12-01-provider-filters/`
+- Next action: None — completed and archived.
 
 ## P1 · 收紧中文短词的标题模糊匹配
 
