@@ -28,6 +28,7 @@ import { resolveStateRoot } from '../../legacy.js';
 const BATCH_SIZE = 500;
 const MAX_INDEX_MEMORY_BYTES = 256 * 1024 * 1024;
 const TOKENIZER_VERSION = 'mandarin-lowercase-v1';
+const CHUNK_FORMAT = 2; // Earlier indexes split CRLF plain text as a single paragraph.
 export const INDEX_REFRESH_INTERVAL_MS = 30 * 24 * 60 * 60 * 1000;
 const INDEX_LOCK_STALE_MS = 10 * 60 * 1000;
 
@@ -196,6 +197,7 @@ function createMeta(
     partial,
     memoryBudgetBytes,
     tokenizer: TOKENIZER_VERSION,
+    chunkFormat: CHUNK_FORMAT,
     source,
   };
 }
@@ -237,6 +239,7 @@ export async function buildIndex(
     partial: false,
     memoryBudgetBytes: getIndexMemoryBudget(),
     tokenizer: TOKENIZER_VERSION,
+    chunkFormat: CHUNK_FORMAT,
   };
   return persistIndex(rootPath, db, meta);
 }
@@ -312,6 +315,7 @@ export async function buildIndexFromBatches(
     partial,
     memoryBudgetBytes,
     tokenizer: TOKENIZER_VERSION,
+    chunkFormat: CHUNK_FORMAT,
   };
   return persistIndex(rootPath, db, meta);
 }
@@ -440,11 +444,12 @@ async function refreshIndexUnlocked(rootPath: string): Promise<IndexLocation> {
   const previous = getIndexMeta(absRoot);
   const source = previous?.source;
   const memoryBudgetBytes = getIndexMemoryBudget();
-  if (!previous || previous.partial || !source) {
+  if (!hasIndex(absRoot, previous) || previous?.partial || !source) {
+    const extensions = normalizeExtensions(source?.extensions);
     return buildIndexFromScannedFiles(absRoot, scanFiles(absRoot, {
-      extensions: source?.extensions,
+      extensions,
       maxFileSize: Math.min(10 * 1024 * 1024, Math.floor(memoryBudgetBytes / 8)),
-    }), memoryBudgetBytes, source?.extensions);
+    }), memoryBudgetBytes, extensions);
   }
 
   const db = await loadIndex(absRoot);
@@ -475,7 +480,7 @@ export async function refreshIndexIfStale(rootPath: string): Promise<boolean> {
   if (!meta) return false;
   const git = meta.source?.git;
   const needsPathRescan = !meta.partial && git && git.pathFormat !== 'nul';
-  if (!needsPathRescan && Date.now() - meta.indexedAt < INDEX_REFRESH_INTERVAL_MS) return false;
+  if (hasIndex(rootPath, meta) && !needsPathRescan && Date.now() - meta.indexedAt < INDEX_REFRESH_INTERVAL_MS) return false;
   await refreshIndex(rootPath);
   return true;
 }
@@ -495,10 +500,10 @@ export async function loadIndex(rootPath: string): Promise<any> {
 
 // ── Index detection ───────────────────────────────────────────────────
 
-export function hasIndex(rootPath: string): boolean {
+export function hasIndex(rootPath: string, meta = getIndexMeta(rootPath)): boolean {
   const indexPath = getIndexPath(rootPath);
   return existsSync(join(indexPath, 'index.json'))
-    && getIndexMeta(rootPath)?.tokenizer === TOKENIZER_VERSION;
+    && meta?.tokenizer === TOKENIZER_VERSION && meta.chunkFormat === CHUNK_FORMAT;
 }
 
 // ── Index metadata ────────────────────────────────────────────────────

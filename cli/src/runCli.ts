@@ -1,5 +1,6 @@
 import { installedFirecrawlStatus, installedFirecrawlSearch } from './deep/installed-firecrawl.js';
 import { installedTavilySearch, installedTavilyStatus } from './deep/installed-tavily.js';
+import { directFilters, isTimeRange, type FilterKey, type NativeParams, type SearchFilters } from './search-filters.js';
 import { externalSearch } from './external-search.js';
 import { feedbackLog, feedbackError } from './feedback-log.js';
 /**
@@ -80,20 +81,51 @@ function agreementLabel(votes: SearchResult['votes']): string {
     return ` [${votes.length} engines: ${parts.join(', ')}]`;
 }
 
-/**
- * Says so when a filter was asked for but no per-engine confirmation exists.
- *
- * `--time` and `--lang` go to SearXNG as one request parameter, and which
- * engines honour them is the server's business — the payload never reports
- * per-engine filter support. Printing a filtered-looking result set without this
- * note would let a caller assume the constraint held everywhere.
- */
-function filterScopeNote(data: any): string {
-    const requested: string[] = [];
-    if (data.timeRange) requested.push(`time=${data.timeRange}`);
-    if (data.language) requested.push(`lang=${data.language}`);
-    if (requested.length === 0) return '';
-    return `*Filter (${requested.join(', ')}) was sent as one request parameter; whether every engine applied it is not reported.*`;
+interface ProviderScope {
+    forwarded: FilterKey[];
+    notForwarded: FilterKey[];
+    unconfirmed?: FilterKey[];
+}
+
+interface FilterScope {
+    requested: SearchFilters;
+    providers: Record<string, ProviderScope>;
+}
+
+function searchFilterScope(options: SearchFilters, attempts: SearchAttempt[]): { filterScope?: FilterScope } {
+    const requested = {
+        ...(options.timeRange && { timeRange: options.timeRange }),
+        ...(options.language && { language: options.language }),
+        ...(options.page !== undefined && { page: options.page }),
+        ...(options.categories?.length && { categories: options.categories }),
+    };
+    const keys = Object.keys(requested) as FilterKey[];
+    if (!keys.length || !attempts.length) return {};
+    const providers: Record<string, ProviderScope> = {};
+    for (const attempt of attempts) {
+        // All queries in a batch use the same filters. A successful response
+        // confirms this route even when another query on the same route failed.
+        if (attempt.status === 'error' && providers[attempt.provider]) continue;
+        const mapped = attempt.provider === 'searxng' ? keys : attempt.mapped ?? [];
+        providers[attempt.provider] = {
+            forwarded: attempt.status === 'ok' ? mapped : [],
+            notForwarded: keys.filter(key => !mapped.includes(key)),
+            ...(attempt.status === 'error' && mapped.length && { unconfirmed: mapped }),
+        };
+    }
+    return { filterScope: { requested, providers } };
+}
+
+function filterScopeNote(scope?: FilterScope): string {
+    if (!scope) return '';
+    const lines: string[] = [];
+    for (const [name, route] of Object.entries(scope.providers)) {
+        const values = (keys: FilterKey[]) => keys.map(key => `${key}=${scope.requested[key]}`).join(', ');
+        if (route.forwarded.length) lines.push(`${name} forwarded ${values(route.forwarded)}.`);
+        if (route.notForwarded.length) lines.push(`${name} did not forward ${values(route.notForwarded)}.`);
+        if (route.unconfirmed?.length) lines.push(`${name} request failed, forwarding unconfirmed for ${values(route.unconfirmed)}.`);
+    }
+    return lines.join('\n');
 }
 
 function formatAsMarkdown(data: any): string {
@@ -116,6 +148,7 @@ function formatAsMarkdown(data: any): string {
             lines.push(`### ${i + 1}. [${r.title || 'No Title'}](${r.url || '#'})${scoreIndicator}${agreementLabel(r.votes)}`);
             lines.push('');
 
+            if (r.imageUrl) lines.push(`[Image](${r.imageUrl})`, '');
             if (displayText(r)) {
                 lines.push(displayText(r));
                 lines.push('');
@@ -154,7 +187,7 @@ function formatAsMarkdown(data: any): string {
         lines.push('');
     }
 
-    const note = filterScopeNote(data);
+    const note = filterScopeNote(data.filterScope);
     if (note) {
         lines.push(note);
         lines.push('');
@@ -325,7 +358,7 @@ function formatSessionReportAsMarkdown(data: any): string {
 const PROVIDER_IMPLS: Record<ExternalProvider, {
     /** Hard ceiling the provider's API enforces on result count. */
     maxResults: number;
-    search: (query: string, limit: number) => Promise<SearchResponse>;
+    search: (query: string, limit: number, params: NativeParams) => Promise<SearchResponse>;
 }> = {
     ollama: {
         maxResults: OLLAMA_MAX_RESULTS,
@@ -335,10 +368,10 @@ const PROVIDER_IMPLS: Record<ExternalProvider, {
         maxResults: DEEPSEEK_MAX_RESULTS,
         search: (query, limit) => new DeepSeekService({ apiKey: config.deepseekApiKey }).search({ query, limit }),
     },
-    exa: { maxResults: 100, search: (query, limit) => externalSearch('exa', config.exaApiKey, query, limit) },
-    tavily: { maxResults: 20, search: (query, limit) => externalSearch('tavily', config.tavilyApiKey, query, limit) },
-    firecrawl: { maxResults: 100, search: (query, limit) => externalSearch('firecrawl', config.firecrawlApiKey, query, limit) },
-    jina: { maxResults: 5, search: (query, limit) => externalSearch('jina', config.jinaApiKey, query, limit) },
+    exa: { maxResults: 100, search: (query, limit, params) => externalSearch('exa', config.exaApiKey, query, limit, params) },
+    tavily: { maxResults: 20, search: (query, limit, params) => externalSearch('tavily', config.tavilyApiKey, query, limit, params) },
+    firecrawl: { maxResults: 100, search: (query, limit, params) => externalSearch('firecrawl', config.firecrawlApiKey, query, limit, params) },
+    jina: { maxResults: 5, search: (query, limit, params) => externalSearch('jina', config.jinaApiKey, query, limit, params) },
 };
 
 const hostSearchHint = 'If your Agent host offers the requested source, call its search tool. To save those results, pipe them to dg results-add <session> --kind search --tool <tool> --query "<query>" --data-stdin.';
@@ -371,7 +404,7 @@ interface LimitNote {
     applied: number;
 }
 
-type SearchAttempt = { provider: string; query: string } & (
+type SearchAttempt = { provider: string; query: string; mapped?: FilterKey[] } & (
     | { status: 'ok'; response: SearchResponse }
     | { status: 'error'; error: unknown }
 );
@@ -426,13 +459,14 @@ async function searchOneQuery(
     const attempts: SearchAttempt[] = [];
     const limitNotes: LimitNote[] = [];
     for (const provider of plan.usable) {
+        const { params, forwarded } = directFilters(provider, searchOptions);
         const started = Date.now();
         feedbackLog('provider', 'start', { provider });
         try {
             const response = provider === 'tavily' && plan.tavilyCli
-                ? await installedTavilySearch(searchOptions.query, limit)
-                : provider === 'firecrawl' && plan.firecrawlCli ? await installedFirecrawlSearch(searchOptions.query, limit)
-                : await PROVIDER_IMPLS[provider].search(searchOptions.query, limit);
+                ? await installedTavilySearch(searchOptions.query, limit, params)
+                : provider === 'firecrawl' && plan.firecrawlCli ? await installedFirecrawlSearch(searchOptions.query, limit, params)
+                : await PROVIDER_IMPLS[provider].search(searchOptions.query, limit, params);
             feedbackLog('provider', 'ok', { provider, durationMs: Date.now() - started, count: response.results.length });
             // The provider caps the count itself, so compare against its ceiling
             // rather than against what came back: a provider may also return
@@ -441,10 +475,10 @@ async function searchOneQuery(
             const applied = PROVIDER_IMPLS[provider].maxResults;
             if (limit > applied) limitNotes.push({ provider, requested: limit, applied });
             providerResponses.push(response);
-            attempts.push({ provider, query: searchOptions.query, status: 'ok', response });
+            attempts.push({ provider, query: searchOptions.query, mapped: forwarded, status: 'ok', response });
         } catch (error) {
             feedbackLog('provider', 'error', { provider, durationMs: Date.now() - started, error: feedbackError(error) });
-            attempts.push({ provider, query: searchOptions.query, status: 'error', error });
+            attempts.push({ provider, query: searchOptions.query, mapped: forwarded, status: 'error', error });
         }
     }
 
@@ -498,6 +532,16 @@ async function runSearchInner(
         console.log(JSON.stringify(createErrorEnvelope('INVALID_LIMIT', 'Limit must be a positive safe integer'), null, 2));
         return 1;
     }
+    if (options.page !== undefined && (!Number.isSafeInteger(options.page) || options.page <= 0)) {
+        console.log(JSON.stringify(createErrorEnvelope('INVALID_PAGE', 'Page must be a positive safe integer'), null, 2));
+        return 1;
+    }
+    const timeRange = options.timeRange;
+    if (timeRange !== undefined && !isTimeRange(timeRange)) {
+        console.log(JSON.stringify(createErrorEnvelope('INVALID_TIME_RANGE', 'Time range must be day, week, month, year or all'), null, 2));
+        return 1;
+    }
+    const filters: SearchFilters = { timeRange, language: options.language, page: options.page, categories: options.categories };
     const queries = options.queries || (options.query ? [options.query] : []);
 
     if (queries.length === 0) {
@@ -705,11 +749,8 @@ async function runSearchInner(
             const searchOptions: SearchOptions = {
                 query,
                 engines,
-                categories: options.categories,
+                ...filters,
                 limit,
-                page: options.page,
-                language: options.language,
-                timeRange: options.timeRange as any,
             };
             const { providerResponses, sxngResponse, limitNotes: notes, attempts: queryAttempts } = await searchOneQuery(service, plan, searchOptions, limit);
             attempts.push(...queryAttempts);
@@ -770,6 +811,7 @@ async function runSearchInner(
         const providerResults = summarizeAttempts(attempts, returnedKeys);
         const displayData = {
             providerResults,
+            ...searchFilterScope(filters, attempts),
             query: queries.length > 1 ? queries.join(' · ') : queries[0],
             queries,
             // The deduplicated candidate pool, not a sum of provider self-reports
@@ -779,9 +821,7 @@ async function runSearchInner(
             answers: meta.answers,
             suggestions: meta.suggestions,
             unresponsiveEngines: meta.unresponsiveEngines,
-            // Carried so the display layer can say the filter's reach is
-            // unconfirmed. Not part of the result ranking — it describes the
-            // request, not any individual result.
+            // Original request values. filterScope reports forwarding by provider.
             ...(options.timeRange ? { timeRange: options.timeRange } : {}),
             ...(options.language ? { language: options.language } : {}),
             // Absent when nothing was capped, so a request the providers could
@@ -811,6 +851,7 @@ async function runSearchInner(
             const partialResults = attempts.flatMap(attempt => attempt.status === 'ok' ? attempt.response.results : []);
             const details = attempts.length ? {
                 providerResults: summarizeAttempts(attempts, new Set(partialResults.map(result => resultUrlKey(result)))),
+                ...searchFilterScope(filters, attempts),
                 partialResults, sessionWrite: 'unconfirmed',
             } : undefined;
             console.log(JSON.stringify(createErrorEnvelope(error.code, error.message, { retryable: error.code === 'SESSION_BUSY', details }), null, 2));
@@ -825,7 +866,7 @@ async function runSearchInner(
             const envelope = createErrorEnvelope(error.code, error.message, {
                 retryable: error.retryable,
                 hint: error.code === 'CONFIG_MISSING' ? `${error.hint} ${hostSearchHint}` : error.hint,
-                details: { provider: error.provider, ...(error.status === undefined ? {} : { status: error.status }), ...(attempts.length ? { providerResults: summarizeAttempts(attempts, new Set()) } : {}) },
+                details: { provider: error.provider, ...(error.status === undefined ? {} : { status: error.status }), ...(attempts.length ? { providerResults: summarizeAttempts(attempts, new Set()) } : {}), ...searchFilterScope(filters, attempts) },
             });
             console.log(JSON.stringify(envelope, null, 2));
             return 1;
@@ -834,7 +875,7 @@ async function runSearchInner(
         const envelope = createErrorEnvelope(
             'SEARCH_FAILED',
             attempts.length ? 'Search request failed' : error instanceof Error ? error.message : 'Search request failed',
-            attempts.length ? { details: { providerResults: summarizeAttempts(attempts, new Set()) } } : {},
+            attempts.length ? { details: { providerResults: summarizeAttempts(attempts, new Set()), ...searchFilterScope(filters, attempts) } } : {},
         );
         console.log(JSON.stringify(envelope, null, 2));
         return 1;
@@ -878,7 +919,7 @@ export function createProgram(argv: string[] = []): Command {
         .option('-e, --engines <engines>', `Comma-separated list of search engines; "${EXTERNAL_PROVIDERS.join('"/"')}" route to non-SearXNG providers`)
         .option('-c, --categories <cats>', 'Comma-separated list of categories')
         .option('-l, --limit <n>', 'Maximum number of results', parseLimit)
-        .option('-p, --page <n>', 'Page number for pagination', val => parseInt(val, 10))
+        .option('-p, --page <n>', 'Page number for pagination', parseLimit)
         .option('--lang <code>', 'Language code (e.g., en, zh, ja)')
         .option('--time <range>', 'Time range: day, week, month, year, all')
         .option('-f, --format <fmt>', 'Output format: md (default), json')

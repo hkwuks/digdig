@@ -19,6 +19,14 @@ describe('installed Firecrawl CLI', () => {
         expect((await installedFirecrawlSearch('a & b', 10)).results[0]).toMatchObject({ engine: 'firecrawl', content: 'Snippet' });
         expect(execute).toHaveBeenCalledWith('firecrawl', ['search', 'a & b', '--limit', '10', '--no-domain-tools', '--json'], expect.any(Object));
     });
+    it('passes time and all sources to the CLI and reads the returned news snippet', async () => {
+        execute.mockResolvedValue({ stdout: JSON.stringify({ success: true, data: {
+            news: [{ url: 'https://story.test', snippet: 'Article summary' }],
+        } }) });
+        const result = await installedFirecrawlSearch('query', 4, { tbs: 'qdr:m', sources: ['news', 'images'] });
+        expect(execute.mock.calls[0][1]).toEqual(['search', 'query', '--limit', '4', '--no-domain-tools', '--json', '--tbs', 'qdr:m', '--sources', 'news,images']);
+        expect(result.results[0]).toMatchObject({ content: 'Article summary', category: 'news' });
+    });
     it('extracts text without shell interpolation', async () => {
         execute.mockResolvedValueOnce({ stdout: JSON.stringify({ markdown: 'Page content', metadata: { statusCode: 200 } }) });
         expect(await installedFirecrawlExtract('https://example.com?a=1&b=2', 1000)).toMatchObject({ method: 'firecrawl', content: 'Page content' });

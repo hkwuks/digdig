@@ -1124,3 +1124,207 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 统一所有搜索工具的调用规则：交互研究复用宿主工具，自动化与融合可由 dg 直连，研究结果归入同一会话
 - Task: Not promoted.
 - Next action: 统一宿主搜索优先与 CLI 直连的选择规则。Exa MCP 与宿主内置搜索的真实结果已导入同一会话并核对来源和查询。构建、类型检查、895 项测试通过。
+
+## P1 · 按服务报告实际发送的搜索条件
+
+- ID: TF-20261201-a00001
+- Status: done
+- Goal: 各适配器按服务和条件映射实际出站参数，并在 JSON 和 Markdown 逐项报告。验收包含时间、语言、分类、分页、混合搜索和官方 CLI 路线。
+- Task: `TaskFlowDocs/achieved/2026-12-01-provider-filters/`
+- Next action: None — completed and archived.
+
+## P1 · 收紧中文短词的标题模糊匹配
+
+- ID: TF-20261201-a00002
+- Status: done
+- Priority: P1
+- Owner: Codex
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 仅有《税法》《园艺》时搜“芯片”应返回零条，同时保留确切的中文命中和较长词的合理纠错。
+- Task: `TaskFlowDocs/achieved/2026-12-01-search-audit-p1/`
+- Next action: 已验证“芯片”零命中、“税法”精确命中及较长词纠错。
+
+## P1 · 让 LF 和 CRLF 文档生成相同的搜索片段
+
+- ID: TF-20261201-a00003
+- Status: done
+- Priority: P1
+- Owner: Codex
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 相同的 120 段文本只换行不同，命中一段不应回显整篇。覆盖已落盘的索引及 Markdown 标题。
+- Task: `TaskFlowDocs/achieved/2026-12-01-search-audit-p1/`
+- Next action: 已验证 LF 与 CRLF 各返回同一段，并验证已有索引保留自定义扩展名。
+
+## P2 · 去重后再截断 SearXNG 搜索结果
+
+- ID: TF-20261201-a00004
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 后端返回 A、A、B、C 且 limit=2 时返回 A 和 B，received 应报告实际收到的 4 条。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P2 · 在默认 Markdown 中展示直接答案
+
+- ID: TF-20261201-a00005
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 后端只返回直接答案时，Markdown 应保留与 JSON 相同的答案文本。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P2 · 一次调用中相同的查询只请求和计票一次
+
+- ID: TF-20261201-a00006
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: qA、qB、qB 应与 qA、qB 发出相同的请求并产生相同的融合排名。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P2 · 避免重复引文挤占证据候选
+
+- ID: TF-20261201-a00007
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 同一文档重复一句话时，候选应保存正确的字符偏移，并给独立来源的匹配引文保留位置。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P2 · 允许完整的中文短句成为证据候选
+
+- ID: TF-20261201-a00008
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 已批准正文为“电池保修三年。”时，用相同事实创建主张应找到该引文。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P2 · 提供可按需读取的待提取搜索候选
+
+- ID: TF-20261201-a00009
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 宿主导入搜索结果后能按需看到候选 ID、标题、URL 和短摘录，便于选择提取页面并保留简短的导入回执。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P2 · 缩短批准回执并显示操作后的待审数
+
+- ID: TF-20261201-a0000a
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 30 条待审中批准 1 条后，回执应报告剩余 29 条，避免回显整份旧清单。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P2 · 本地文档零命中时保留会话待审总数
+
+- ID: TF-20261201-a0000b
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 会话已有 3 条待审时，零命中查询应返回 added=0、totalPending=3。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P2 · 在 doc-search 回执中报告索引新鲜度
+
+- ID: TF-20261201-a0000c
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 刷新失败使用旧索引时，调用者能从 JSON 判断 freshness 和 refreshed。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P2 · 正确编码本地来源链接中的井号
+
+- ID: TF-20261201-a0000d
+- Status: inbox
+- Priority: P2
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 文件名“设计#草稿.md”仍能定位原文件，chunk 标记保留为 URL 片段。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P3 · 处理配置文件顶层为 null 的情况
+
+- ID: TF-20261201-a0000e
+- Status: inbox
+- Priority: P3
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 配置文件内容为 JSON null 时，CLI 和初始化向导应给出可理解的结果，避免启动时抛出属性访问异常。
+- Task: Not promoted.
+- Next action: 待排期。
+
+## P3 · 统一初始化向导搜索引擎提示与回车行为
+
+- ID: TF-20261201-a0000f
+- Status: inbox
+- Priority: P3
+- Owner: Unassigned
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 再次运行 dg init 时，默认引擎和允许引擎列表的提示应清楚对应保留、清空或重设的实际行为。
+- Task: Not promoted.
+- Next action: 待排期。

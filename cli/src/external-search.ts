@@ -1,5 +1,7 @@
 import { SearchError, searchErrorFromStatus } from './errors.js';
-import type { SearchResponse } from './service.js';
+import type { NativeParams } from './search-filters.js';
+import { firecrawlResults } from './firecrawl-results.js';
+import type { SearchResponse, SearchResult } from './service.js';
 
 type Provider = 'exa' | 'tavily' | 'firecrawl' | 'jina';
 const endpoints: Record<Provider, string> = {
@@ -13,20 +15,25 @@ function searchContent(provider: Provider, item: Record<string, unknown>): strin
             ? item.highlights.filter(passage => typeof passage === 'string').join('\n\n')
             : '';
     }
-    const content = provider === 'firecrawl' ? item.description : item.content;
+    const content = item.content;
     return typeof content === 'string' ? content : '';
 }
 
-export async function externalSearch(provider: Provider, apiKey: string, query: string, limit: number): Promise<SearchResponse> {
+export async function externalSearch(provider: Provider, apiKey: string, query: string, limit: number, params: NativeParams = {}): Promise<SearchResponse> {
     const count = Math.min(limit, limits[provider]);
     const body = provider === 'exa' ? { query, numResults: count, type: 'auto', contents: { highlights: true } }
         : provider === 'tavily' ? { query, max_results: count, search_depth: 'basic' }
         : { query, limit: count };
+    const url = new URL(endpoints[provider]);
+    if (provider === 'jina') {
+        url.searchParams.set('q', query);
+        for (const [name, value] of Object.entries(params)) url.searchParams.set(name, String(value));
+    }
     let response: Response;
     try {
-        response = await fetch(provider === 'jina' ? `${endpoints.jina}?q=${encodeURIComponent(query)}` : endpoints[provider], {
+        response = await fetch(url.toString(), {
             method: provider === 'jina' ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(provider === 'exa' ? { 'x-api-key': apiKey } : { Authorization: `Bearer ${apiKey}` }) },
-            ...(provider === 'jina' ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15000),
+            ...(provider === 'jina' ? {} : { body: JSON.stringify({ ...body, ...params }) }), signal: AbortSignal.timeout(15000),
         });
     } catch {
         throw new SearchError('NETWORK_ERROR', `${provider} search failed: network or timeout error`, provider);
@@ -35,16 +42,21 @@ export async function externalSearch(provider: Provider, apiKey: string, query: 
     let data: any;
     try { data = await response.json(); }
     catch { throw new SearchError('BAD_RESPONSE', `${provider} search returned invalid JSON`, provider); }
-    const raw = provider === 'firecrawl' ? data?.data?.web : provider === 'jina' ? data?.data : data?.results;
-    if (!Array.isArray(raw) || (provider === 'firecrawl' && data.success === false)) {
-        throw new SearchError('BAD_RESPONSE', `${provider} search returned an unexpected response`, provider);
-    }
     const retrievedAt = Date.now();
-    const results = raw.slice(0, count).filter(item => typeof item?.url === 'string' && item.url).map((item, index) => ({
-        title: typeof item.title === 'string' ? item.title : '', url: item.url,
-        content: searchContent(provider, item),
-        ...(provider === 'jina' && typeof item.content === 'string' && item.content.trim() ? { contentType: 'extracted' as const, contentCompleteness: 'unverified' as const, extractor: 'jina', extractedAt: retrievedAt } : {}),
-        engine: provider, category: 'general', retrievedAt, rank: index + 1,
-    }));
+    let results: SearchResult[];
+    if (provider === 'firecrawl') {
+        if (data?.success === false) throw new SearchError('BAD_RESPONSE', 'Firecrawl search failed', provider);
+        results = firecrawlResults(data?.data, count, retrievedAt);
+    } else {
+        const raw = provider === 'jina' ? data?.data : data?.results;
+        if (!Array.isArray(raw)) throw new SearchError('BAD_RESPONSE', `${provider} search returned an unexpected response`, provider);
+        const category = String(params.category ?? params.topic ?? params.type ?? 'general');
+        results = raw.slice(0, count).filter(item => typeof item?.url === 'string' && item.url).map((item, index) => ({
+            title: typeof item.title === 'string' ? item.title : '', url: item.url,
+            content: searchContent(provider, item),
+            ...(provider === 'jina' && typeof item.content === 'string' && item.content.trim() ? { contentType: 'extracted' as const, contentCompleteness: 'unverified' as const, extractor: 'jina', extractedAt: retrievedAt } : {}),
+            engine: provider, category: category === 'web' ? 'general' : category, retrievedAt, rank: index + 1,
+        }));
+    }
     return { query, numberOfResults: results.length, results, suggestions: [], answers: [], corrections: [], infoboxes: [], unresponsiveEngines: [] };
 }

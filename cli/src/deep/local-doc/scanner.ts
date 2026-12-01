@@ -107,7 +107,7 @@ function scanFile(absFile: string, context: ScanContext): ScannedFile | null {
 
   let content: string;
   try {
-    content = readFileSync(absFile, 'utf-8');
+    content = readFileSync(absFile, 'utf-8').replace(/\r\n/g, '\n');
   } catch {
     console.warn(`[doc-index] Skipping unreadable file: ${relFile}`);
     return null;

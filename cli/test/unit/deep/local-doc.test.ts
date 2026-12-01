@@ -88,6 +88,15 @@ describe('local-doc scanner', () => {
         expect(chunks[0].headings).toEqual(['My Title']);
     });
 
+    it('preserves the same Markdown title, headings and text with either line ending', () => {
+        const markdown = '---\ntitle: 架构\n---\n\n# 存储\n\n第一段。\n\n# 检索\n\n第二段。';
+        testDir = createTestDir({ 'lf.md': markdown, 'crlf.md': markdown.replace(/\n/g, '\r\n') });
+        const sections = (file: string) => scan(testDir).filter(c => c.filePath === file)
+            .map(({ title, headings, content }) => ({ title, headings, content }));
+        expect(sections('lf.md')).toHaveLength(2);
+        expect(sections('crlf.md')).toEqual(sections('lf.md'));
+    });
+
     it('leaves headings alone when there is no frontmatter title', () => {
         testDir = createTestDir({
             'plain.md': '# First\n\nOne.\n\n# Second\n\nTwo.',
@@ -472,6 +481,51 @@ describe('local-doc searcher', () => {
         expect(result.results.length).toBeGreaterThan(0);
         expect(result.results[0].title).toMatch(/^Programming Guide(?: — Async)?$/);
         expect(result.results[0].title).not.toContain('Programming Guide — Programming Guide');
+    });
+
+    it('does not inject unrelated short Chinese titles on a full-text miss', async () => {
+        for (const [name, title] of [['tax', '税法'], ['garden', '园艺']]) {
+            writeFileSync(join(testDir, name + '.md'), '---\ntitle: ' + title + '\n---\n\n测试文档。');
+        }
+        sessionDir = resolveSessionPath('new');
+        const search = (query: string) => docSearch({ session: sessionDir, query, path: testDir, topK: 5 });
+        expect((await search('芯片')).results).toEqual([]);
+        expect((await search('芯')).results).toEqual([]);
+        expect(loadSessionResults(sessionDir)).toHaveLength(0);
+        expect((await search('税法')).results.map(r => r.title)).toContain('税法');
+    });
+
+    it('returns the same single paragraph from LF and CRLF documents', async () => {
+        const paragraphs = Array.from({ length: 120 }, (_, i) => i === 60 ? '唯一命中 orchidneedle。' : `验收工单第 ${i} 项。`);
+        for (const [name, eol] of [['windows', '\r\n'], ['unix', '\n']]) {
+            writeFileSync(join(testDir, name + '.txt'), paragraphs.join(eol + eol));
+        }
+        sessionDir = resolveSessionPath('new');
+        const hits = (await docSearch({ session: sessionDir, query: 'orchidneedle', path: testDir, topK: 5 })).results;
+        expect(hits.map(hit => hit.filePath).sort()).toEqual(['unix.txt', 'windows.txt']);
+        expect(hits.map(hit => hit.content)).toEqual([paragraphs[60], paragraphs[60]]);
+    });
+
+    it('rebuilds an older chunk format once and retains custom extensions', async () => {
+        await withIndexRoot(async () => {
+            const text = 'first line\r\n\r\norchidneedle\r\n\r\nlast line';
+            writeFileSync(join(testDir, 'archive.log'), text);
+            const original = [...scanFiles(testDir, { extensions: ['log'] })][0];
+            const oldFile = { ...original, chunks: [{ ...original.chunks[0], content: text, totalChunks: 1 }] };
+            await buildIndexFromScannedFiles(testDir, [oldFile], undefined, ['log']);
+            const metaPath = join(getIndexPath(testDir), 'meta.json');
+            const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+            delete meta.chunkFormat;
+            writeFileSync(metaPath, JSON.stringify(meta));
+            sessionDir = resolveSessionPath('new');
+            const options = { session: sessionDir, query: 'orchidneedle', path: testDir, topK: 1 };
+            expect((await docSearch(options)).results.map(hit => hit.content)).toEqual(['orchidneedle']);
+            expect(getIndexMeta(testDir)?.source?.extensions).toEqual(['.log']);
+            expect(getIndexMeta(testDir)?.chunks).toBe(3);
+            const indexedAt = getIndexMeta(testDir)?.indexedAt;
+            await docSearch(options);
+            expect(getIndexMeta(testDir)?.indexedAt).toBe(indexedAt);
+        });
     });
 
     it('auto-indexes and searches, returns SessionResult[]', async () => {

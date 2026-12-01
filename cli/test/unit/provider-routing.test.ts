@@ -276,7 +276,7 @@ describe('provider routing', () => {
         try {
             const envelope = await run(['q', '-e', 'tavily', '--format', 'json'], service);
             expect(envelope.status).toBe('ok');
-            expect(installedTavily.search).toHaveBeenCalledWith('q', 10);
+            expect(installedTavily.search).toHaveBeenCalledWith('q', 10, {});
             expect(service.search).not.toHaveBeenCalled();
         } finally { installedTavily.status.mockResolvedValue('not_installed'); }
     });
@@ -432,6 +432,125 @@ describe('provider routing', () => {
         const order = envelope.data.results.map((r: any) => r.url);
         expect(order.indexOf('https://sxng.test')).toBeLessThan(order.indexOf('https://provider-b.test'));
         expect(order).toContain('https://provider-a.test');
+    });
+
+    it('reports filter forwarding separately for a direct API and SearXNG', async () => {
+        config.exaApiKey = 'fixture';
+        const request = vi.fn().mockImplementation(async () => Response.json({ results: [] }));
+        vi.stubGlobal('fetch', request);
+        try {
+            const service = stubSxng();
+            vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-01T12:00:00Z'));
+            const args = ['q', '-e', 'exa,google', '--time', 'day', '--lang', 'zh', '--page', '2', '-c', 'news'];
+            const requested = { timeRange: 'day', language: 'zh', page: 2, categories: ['news'] };
+            const envelope = await run([...args, '--format', 'json'], service);
+            expect(envelope.data.filterScope).toEqual({ requested, providers: {
+                exa: { forwarded: ['timeRange', 'categories'], notForwarded: ['language', 'page'] },
+                searxng: { forwarded: ['timeRange', 'language', 'page', 'categories'], notForwarded: [] },
+            } });
+            expect(service.search).toHaveBeenCalledWith(expect.objectContaining(requested));
+            expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
+                query: 'q', numResults: 10, type: 'auto', contents: { highlights: true },
+                startPublishedDate: '2026-11-30T12:00:00.000Z', endPublishedDate: '2026-12-01T12:00:00.000Z', category: 'news',
+            });
+            const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+            await runCli([...args, '--format', 'md'], service as never);
+            const md = String(output.mock.lastCall![0]);
+            expect(md).toContain('searxng forwarded');
+            expect(md).toContain('exa forwarded timeRange=day, categories=news.');
+            expect(md).toContain('exa did not forward language=zh, page=2.');
+            expect(md).toContain('page=2');
+        } finally { vi.unstubAllGlobals(); }
+    });
+
+    it('omits filter metadata for an ordinary search and reports direct-only pagination', async () => {
+        config.deepseekApiKey = 'fixture';
+        const service = stubSxng();
+        const plain = await run(['q', '-e', 'deepseek', '--format', 'json'], service);
+        expect(plain.data).not.toHaveProperty('filterScope');
+        const paged = await run(['q', '-e', 'deepseek', '--page', '2', '--format', 'json'], service);
+        expect(paged.data.filterScope).toEqual({ requested: { page: 2 }, providers: { deepseek: { forwarded: [], notForwarded: ['page'] } } });
+        expect(service.search).not.toHaveBeenCalled();
+    });
+
+    it('sends the native Tavily and Jina parameters chosen by the search entry point', async () => {
+        config.tavilyApiKey = config.jinaApiKey = 'fixture';
+        const request = vi.fn(async (url: string, _init: RequestInit) => Response.json(url.includes('tavily') ? { results: [] } : { data: [] }));
+        vi.stubGlobal('fetch', request);
+        try {
+            const result = await run(['x & y', '-e', 'tavily,jina', '--time', 'month', '--lang', 'zh', '--page', '3', '-c', 'news', '--format', 'json'], stubSxng());
+            const tavily = request.mock.calls.find(([url]) => url.includes('tavily'))!;
+            expect(JSON.parse(String(tavily[1].body))).toMatchObject({
+                time_range: 'month', filter_by_published_date: true, language: 'zh', filter_by_language: true, topic: 'news',
+            });
+            const jina = new URL(request.mock.calls.find(([url]) => url.includes('jina'))![0]);
+            expect(Object.fromEntries(jina.searchParams)).toEqual({ q: 'x & y', hl: 'zh', page: '3', type: 'news' });
+            expect(result.data.filterScope.providers).toEqual({
+                tavily: { forwarded: ['timeRange', 'language', 'categories'], notForwarded: ['page'] },
+                jina: { forwarded: ['language', 'page', 'categories'], notForwarded: ['timeRange'] },
+            });
+        } finally { vi.unstubAllGlobals(); }
+    });
+
+    it('preserves Firecrawl news and image result URLs for a multi-source search', async () => {
+        config.firecrawlApiKey = 'fixture';
+        const request = vi.fn().mockResolvedValue(Response.json({ success: true, data: {
+            news: [{ title: 'Story', url: 'https://story.test', snippet: 'news summary' }],
+            images: [
+                { title: 'Photo', url: 'https://photo.test', imageUrl: 'https://asset.test/img' },
+                { title: 'Other photo', url: 'https://other.test', imageUrl: 'https://asset.test/other' },
+            ],
+        } }));
+        vi.stubGlobal('fetch', request);
+        try {
+            const result = await run(['q', '-e', 'firecrawl', '--time', 'week', '-c', 'news,images', '--page', '2', '--format', 'json'], stubSxng());
+            expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ query: 'q', limit: 10, sources: ['news', 'images'], tbs: 'qdr:w' });
+            expect(result.data.results).toEqual(expect.arrayContaining([
+                expect.objectContaining({ url: 'https://story.test', content: 'news summary' }),
+                expect.objectContaining({ url: 'https://photo.test', imageUrl: 'https://asset.test/img', content: '' }),
+                expect.objectContaining({ url: 'https://other.test', imageUrl: 'https://asset.test/other', content: '' }),
+            ]));
+            expect(result.data.filterScope.providers.firecrawl).toEqual({ forwarded: ['timeRange', 'categories'], notForwarded: ['page'] });
+        } finally { vi.unstubAllGlobals(); }
+    });
+
+    it('uses the same filters for installed CLI routes and reports a partially supported category selection', async () => {
+        installedFirecrawl.status.mockResolvedValue('authenticated');
+        installedTavily.status.mockResolvedValue('keyless');
+        installedFirecrawl.search.mockResolvedValue(providerResponse('firecrawl', 'https://firecrawl.test'));
+        installedTavily.search.mockResolvedValue(providerResponse('tavily', 'https://tavily.test'));
+        try {
+            const result = await run(['q', '-e', 'tavily,firecrawl', '--time', 'day', '-c', 'news,images', '--format', 'json'], stubSxng());
+            expect(installedTavily.search).toHaveBeenCalledWith('q', 10, { time_range: 'day', filter_by_published_date: true });
+            expect(installedFirecrawl.search).toHaveBeenCalledWith('q', 10, { tbs: 'qdr:d', sources: ['news', 'images'] });
+            expect(result.data.filterScope.providers).toEqual({
+                tavily: { forwarded: ['timeRange'], notForwarded: ['categories'] },
+                firecrawl: { forwarded: ['timeRange', 'categories'], notForwarded: [] },
+            });
+        } finally {
+            installedFirecrawl.status.mockResolvedValue('not_installed');
+            installedTavily.status.mockResolvedValue('not_installed');
+        }
+    });
+
+    it('does not narrow a category union or claim success for a failed request', async () => {
+        config.exaApiKey = 'fixture';
+        const request = vi.fn().mockResolvedValue(new Response('', { status: 503 }));
+        vi.stubGlobal('fetch', request);
+        try {
+            const result = await run(['q', '-e', 'exa', '--time', 'year', '-c', 'news,images'], stubSxng());
+            expect(JSON.parse(request.mock.calls[0][1].body)).not.toHaveProperty('category');
+            expect(result.error.details.filterScope.providers.exa).toEqual({
+                forwarded: [], notForwarded: ['categories'], unconfirmed: ['timeRange'],
+            });
+        } finally { vi.unstubAllGlobals(); }
+    });
+
+    it('rejects unknown time ranges before sending a search', async () => {
+        const service = stubSxng();
+        const result = await run(['q', '--time', 'tomorrow'], service);
+        expect(result.error.code).toBe('INVALID_TIME_RANGE');
+        expect(service.search).not.toHaveBeenCalled();
     });
 
     it('merges DeepSeek and SearXNG results when both are selected', async () => {

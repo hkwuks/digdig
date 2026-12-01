@@ -20,6 +20,8 @@ export interface SearchOptions {
 }
 
 export interface SearchResult {
+    /** Direct media URL for image search results. The result URL identifies the source page. */
+    imageUrl?: string;
     title: string;
     url: string;
     /** The longest body text this provider can give; what the analysis layer reads. */
@@ -216,7 +218,7 @@ export class SearXNGService {
             params.time_range = options.timeRange;
         }
 
-        if (options.page && options.page > 1) {
+        if (options.page !== undefined) {
             params.pageno = String(options.page);
         }
 

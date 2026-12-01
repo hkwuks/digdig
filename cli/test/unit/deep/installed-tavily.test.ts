@@ -48,6 +48,11 @@ describe('installed Tavily', () => {
         expect(result).toMatchObject({ method: 'tavily', content: 'Body' });
         expect(execute).toHaveBeenCalledWith('tvly', ['extract', 'https://example.com/?a=1&b=2', '--json'], expect.objectContaining({ timeout: 1000 }));
     });
+    it('passes the language, date and topic filters as native CLI options', async () => {
+        execute.mockReset().mockResolvedValue({ stdout: '{"results":[]}' });
+        await installedTavilySearch('q', 5, { time_range: 'day', filter_by_published_date: true, language: 'zh', filter_by_language: true, topic: 'news' });
+        expect(execute.mock.calls[0][1]).toEqual(['search', 'q', '--json', '--max-results', '5', '--time-range', 'day', '--filter-by-published-date', '--language', 'zh', '--filter-by-language', '--topic', 'news']);
+    });
     it('searches through an authenticated CLI without shell interpolation', async () => {
         execute.mockReset().mockResolvedValue({ stdout: JSON.stringify({ results: [{ title: 'Page', url: 'https://example.com', content: 'snippet' }] }) });
         const result = await installedTavilySearch('search & more', 50);
