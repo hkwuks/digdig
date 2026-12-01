@@ -38,7 +38,7 @@ vi.mock('../../src/ollama-service.js', () => ({
 import { runCli } from '../../src/runCli.js';
 import { config } from '../../src/config.js';
 
-const originalKeys = { ollama: config.ollamaApiKey, deepseek: config.deepseekApiKey, defaultLimit: config.defaultLimit, baseUrl: config.baseUrl, defaultEngine: config.defaultEngine, allowedEngines: config.allowedEngines };
+const originalConfig = { ...config };
 
 function providerResponse(engine: string, url: string) {
     return {
@@ -73,6 +73,10 @@ async function run(args: string[], service: unknown): Promise<any> {
 describe('provider routing', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        config.exaApiKey = '';
+        config.tavilyApiKey = '';
+        config.firecrawlApiKey = '';
+        config.jinaApiKey = '';
         config.ollamaApiKey = '';
         config.deepseekApiKey = '';
         config.defaultLimit = 10;
@@ -84,12 +88,7 @@ describe('provider routing', () => {
     });
 
     afterEach(() => {
-        config.ollamaApiKey = originalKeys.ollama;
-        config.deepseekApiKey = originalKeys.deepseek;
-        config.defaultLimit = originalKeys.defaultLimit;
-        config.baseUrl = originalKeys.baseUrl;
-        config.defaultEngine = originalKeys.defaultEngine;
-        config.allowedEngines = originalKeys.allowedEngines;
+        Object.assign(config, originalConfig);
         vi.restoreAllMocks();
     });
 
@@ -129,7 +128,7 @@ describe('provider routing', () => {
     });
 
     it('uses authenticated Firecrawl CLI without a second API key', async () => {
-        vi.stubEnv('FIRECRAWL_API_KEY', '');
+        config.firecrawlApiKey = '';
         installedFirecrawl.status.mockResolvedValue('authenticated');
         installedFirecrawl.search.mockResolvedValue(providerResponse('firecrawl', 'https://firecrawl.test'));
         try {
@@ -137,11 +136,11 @@ describe('provider routing', () => {
             expect(envelope.status).toBe('ok');
             expect(installedFirecrawl.search).toHaveBeenCalledOnce();
             expect(envelope.data.providerResults[0]).toMatchObject({ provider: 'firecrawl', status: 'ok', returned: 1 });
-        } finally { vi.unstubAllEnvs(); installedFirecrawl.status.mockResolvedValue('not_installed'); }
+        } finally { installedFirecrawl.status.mockResolvedValue('not_installed'); }
     });
 
     it('prefers an authenticated CLI over an available API key', async () => {
-        vi.stubEnv('FIRECRAWL_API_KEY', 'fake-key');
+        config.firecrawlApiKey = 'fake-key';
         installedFirecrawl.status.mockResolvedValue('authenticated');
         installedFirecrawl.search.mockResolvedValue(providerResponse('firecrawl', 'https://firecrawl.test'));
         const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
@@ -150,7 +149,7 @@ describe('provider routing', () => {
             expect(envelope.status).toBe('ok');
             expect(installedFirecrawl.search).toHaveBeenCalledOnce();
             expect(fetchMock).not.toHaveBeenCalled();
-        } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); installedFirecrawl.status.mockResolvedValue('not_installed'); }
+        } finally { vi.unstubAllGlobals(); installedFirecrawl.status.mockResolvedValue('not_installed'); }
     });
 
     it('reports the selected provider and results actually returned', async () => {
@@ -178,14 +177,14 @@ describe('provider routing', () => {
     });
 
     it('shows the unverified Jina content marker in Markdown', async () => {
-        vi.stubEnv('JINA_API_KEY', 'fake-key');
+        config.jinaApiKey = 'fake-key';
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ data: [{ title: 'Page', url: 'https://example.com', content: 'body' }] })));
         const output = vi.spyOn(console, 'log').mockImplementation(() => {});
         vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
         try {
             await runCli(['q', '-e', 'jina', '--format', 'md'], stubSxng() as never);
             expect(output.mock.lastCall![0]).toContain('Content completeness: unverified');
-        } finally { output.mockRestore(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+        } finally { output.mockRestore(); vi.unstubAllGlobals(); }
     });
 
     it('reports a successful search with zero results separately', async () => {
@@ -196,7 +195,7 @@ describe('provider routing', () => {
     });
 
     it('lists configuration as unverified without querying external providers', async () => {
-        vi.stubEnv('EXA_API_KEY', 'fake-key');
+        config.exaApiKey = 'fake-key';
         const fetchMock = vi.fn();
         vi.stubGlobal('fetch', fetchMock);
         const output = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -207,20 +206,36 @@ describe('provider routing', () => {
             expect(envelope.data.providers).toContainEqual(expect.objectContaining({ provider: 'exa', configured: true, access: 'unverified' }));
             expect(envelope.data.providers).toContainEqual(expect.objectContaining({ provider: 'deepseek', configured: false, access: 'not_configured' }));
             expect(fetchMock).not.toHaveBeenCalled();
-        } finally { process.exitCode = previous; vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+        } finally { process.exitCode = previous; vi.unstubAllGlobals(); }
     });
 
-    it('routes an explicitly selected configured Exa search without calling SearXNG', async () => {
-        vi.stubEnv('EXA_API_KEY', 'test-key');
-        const fetchMock = vi.fn().mockResolvedValue(Response.json({ results: [{ title: 'Exa', url: 'https://exa.test' }] }));
+    it('returns Exa highlights and saves them as a discovery pending extraction', async () => {
+        const { mkdtempSync, rmSync } = await import('fs');
+        const { join } = await import('path');
+        const { tmpdir } = await import('os');
+        const { getPendingExtractionResults } = await import('../../src/deep/session.js');
+        const session = mkdtempSync(join(tmpdir(), 'digdig-exa-'));
+        config.exaApiKey = 'test-key';
+        const fetchMock = vi.fn().mockResolvedValue(Response.json({ results: [
+            { title: 'SQLite', url: 'https://exa.test', highlights: ['Open a database.', 'Prepare a query.'] },
+        ] }));
         vi.stubGlobal('fetch', fetchMock);
         const service = stubSxng();
         try {
-            const envelope = await run(['q', '-e', 'exa', '--format', 'json'], service);
-            expect(envelope.status).toBe('ok');
+            const envelope = await run(['q', '-e', 'exa', '--session', session, '--format', 'json'], service);
+            expect(envelope.data.providerResults).toMatchObject([{ provider: 'exa', received: 1, returned: 1 }]);
+            expect(envelope.data.results[0].content).toContain('Prepare a query.');
+            expect(getPendingExtractionResults(session)).toMatchObject([
+                { url: 'https://exa.test', excerpt: expect.stringContaining('Open a database.') },
+            ]);
             expect(service.search).not.toHaveBeenCalled();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
             expect(fetchMock.mock.calls[0][0]).toBe('https://api.exa.ai/search');
-        } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+            expect(JSON.parse(fetchMock.mock.calls[0][1].body).contents).toEqual({ highlights: true });
+        } finally {
+            vi.unstubAllGlobals();
+            rmSync(session, { recursive: true, force: true });
+        }
     });
 
     it('saves Jina search bodies as extracted in the existing session', async () => {
@@ -230,18 +245,18 @@ describe('provider routing', () => {
         const { loadSessionResults, getPendingExtractionResults } = await import('../../src/deep/session.js');
         const root = mkdtempSync(join(tmpdir(), 'digdig-jina-search-'));
         const session = join(root, 'session');
-        vi.stubEnv('JINA_API_KEY', 'test-key');
+        config.jinaApiKey = 'test-key';
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ data: [{ title: 'Jina', url: 'https://example.com/a', content: 'Already fetched body' }] })));
         try {
             const envelope = await run(['q', '-e', 'jina', '--session', session, '--format', 'json'], stubSxng());
             expect(envelope.status).toBe('ok');
             expect(loadSessionResults(session)).toEqual(expect.arrayContaining([expect.objectContaining({ contentType: 'extracted', content: 'Already fetched body', extractor: 'jina' })]));
             expect(getPendingExtractionResults(session)).toHaveLength(0);
-        } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); rmSync(root, { recursive: true, force: true }); }
+        } finally { vi.unstubAllGlobals(); rmSync(root, { recursive: true, force: true }); }
     });
 
     it('lists configured providers even when SearXNG is unavailable', async () => {
-        vi.stubEnv('EXA_API_KEY', 'test-key');
+        config.exaApiKey = 'test-key';
         const output = vi.spyOn(console, 'log').mockImplementation(() => {});
         const previous = process.exitCode;
         try {
@@ -250,11 +265,11 @@ describe('provider routing', () => {
             expect(envelope.status).toBe('ok');
             expect(envelope.data.sources.local).toContain('exa');
             expect(envelope.data.serverUnavailable).toBe(true);
-        } finally { process.exitCode = previous; vi.unstubAllEnvs(); }
+        } finally { process.exitCode = previous; }
     });
 
     it('uses an authenticated installed Tavily CLI for a selected search', async () => {
-        vi.stubEnv('TAVILY_API_KEY', '');
+        config.tavilyApiKey = '';
         installedTavily.status.mockResolvedValue('authenticated');
         installedTavily.search.mockResolvedValue(providerResponse('tavily', 'https://tavily.test'));
         const service = stubSxng();
@@ -263,7 +278,7 @@ describe('provider routing', () => {
             expect(envelope.status).toBe('ok');
             expect(installedTavily.search).toHaveBeenCalledWith('q', 10);
             expect(service.search).not.toHaveBeenCalled();
-        } finally { vi.unstubAllEnvs(); installedTavily.status.mockResolvedValue('not_installed'); }
+        } finally { installedTavily.status.mockResolvedValue('not_installed'); }
     });
 
     it('selects the configured default engine when none is explicitly requested', async () => {
@@ -357,6 +372,8 @@ describe('provider routing', () => {
         expect(envelope.status).toBe('error');
         expect(envelope.error.code).toBe('PROVIDER_NOT_CONFIGURED');
         expect(envelope.error.message).toContain('deepseek');
+        expect(envelope.hint).toContain('deepseekApiKey');
+        expect(envelope.hint).toContain('dg results-add');
         expect(service.search).not.toHaveBeenCalled();
         expect(deepseekSearch).not.toHaveBeenCalled();
     });

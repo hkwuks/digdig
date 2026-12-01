@@ -74,7 +74,7 @@ describe('runSearch failure envelope', () => {
     it('does not blame SearXNG for a DeepSeek failure', async () => {
         const { envelope } = await envelopeFor(deepseekSearch);
 
-        expect(envelope.hint).toContain('DEEPSEEK_API_KEY');
+        expect(envelope.hint).toContain('deepseekApiKey');
         expect(envelope.hint).not.toContain('SearXNG');
     });
 

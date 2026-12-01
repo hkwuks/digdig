@@ -5,6 +5,7 @@ import { delimiter, join, resolve, sep } from 'path';
 import type { SearchResponse } from '../service.js';
 import type { ExtractedContent } from './extractor.js';
 import { SearchError } from '../errors.js';
+import { providerCliEnv } from '../config.js';
 
 const exec = promisify(execFile);
 
@@ -26,7 +27,7 @@ function command(): { command: string; prefix: string[] } {
 
 function run(args: string[], timeout: number) {
     const executable = command();
-    return exec(executable.command, [...executable.prefix, ...args], { timeout, maxBuffer: 8 * 1024 * 1024, windowsHide: true });
+    return exec(executable.command, [...executable.prefix, ...args], { timeout, maxBuffer: 8 * 1024 * 1024, windowsHide: true, env: providerCliEnv('firecrawl') });
 }
 
 export async function installedFirecrawlStatus(): Promise<'authenticated' | 'not_installed' | 'unavailable'> {

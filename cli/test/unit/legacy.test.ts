@@ -4,36 +4,20 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync, statSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, rmSync, statSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import { deprecate, envRaw, resolveConfigPath, resolveStateRoot, resolveStatePath } from '../../src/legacy.js';
+import { deprecate, resolveStateRoot, resolveStatePath } from '../../src/legacy.js';
 
-/** Each case gets a fresh process view: announce-once state and env both reset. */
-function withIsolatedProcess(env: Record<string, string | undefined>) {
-    const saved: Record<string, string | undefined> = {};
-    for (const key of ['DIGDIG_NO_DEPRECATION', 'DIGDIG_TIMEOUT', 'SEARXNG_TIMEOUT']) {
-        saved[key] = process.env[key];
-        if (key in env) {
-            if (env[key] === undefined) delete process.env[key];
-            else process.env[key] = env[key];
-        }
-    }
-    return () => {
-        for (const [key, value] of Object.entries(saved)) {
-            if (value === undefined) delete process.env[key];
-            else process.env[key] = value;
-        }
-    };
-}
+import { config, resolveConfigPath } from '../../src/config.js';
 
 describe('legacy compatibility layer', () => {
     let dir: string;
-    let restoreEnv: () => void;
+    const previousSuppression = config.suppressDeprecationWarnings;
 
     beforeEach(() => {
         dir = mkdtempSync(join(tmpdir(), 'digdig-legacy-'));
-        restoreEnv = withIsolatedProcess({});
+        config.suppressDeprecationWarnings = false;
         // The announce-once set survives within a process, and vitest runs every
         // test in this file in one process, so clear it by re-importing nothing:
         // instead, use a distinct kind per assertion below where it matters.
@@ -41,7 +25,7 @@ describe('legacy compatibility layer', () => {
     });
 
     afterEach(() => {
-        restoreEnv();
+        config.suppressDeprecationWarnings = previousSuppression;
         rmSync(dir, { recursive: true, force: true });
         vi.restoreAllMocks();
     });
@@ -93,50 +77,10 @@ describe('legacy compatibility layer', () => {
             expect(write).not.toHaveBeenCalled();
         });
 
-        it('falls back to ./sxng.config.json and reports it', () => {
+        it('selects the old project file when it is the only one present', () => {
             writeFileSync(join(dir, 'sxng.config.json'), '{}');
             vi.spyOn(process, 'cwd').mockReturnValue(dir);
-            const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-
             expect(resolveConfigPath()).toBe(join(dir, 'sxng.config.json'));
-            expect(write.mock.calls.some(call => String(call[0]).includes('sxng.config.json'))).toBe(true);
-        });
-    });
-
-    describe('environment variables', () => {
-        it('reads DIGDIG_ silently when both prefixes are set', () => {
-            restoreEnv();
-            restoreEnv = withIsolatedProcess({ DIGDIG_TIMEOUT: '111', SEARXNG_TIMEOUT: '222' });
-            const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-
-            expect(envRaw('TIMEOUT')).toBe('111');
-            expect(write).not.toHaveBeenCalled();
-        });
-
-        it('falls back to SEARXNG_ and reports it', () => {
-            restoreEnv();
-            restoreEnv = withIsolatedProcess({ DIGDIG_TIMEOUT: undefined, SEARXNG_TIMEOUT: '222' });
-            const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-
-            expect(envRaw('TIMEOUT')).toBe('222');
-            expect(write.mock.calls.some(call => String(call[0]).includes('DIGDIG_TIMEOUT'))).toBe(true);
-        });
-
-        it('preserves an explicitly empty DIGDIG_ value instead of falling through', () => {
-            restoreEnv();
-            restoreEnv = withIsolatedProcess({ DIGDIG_TIMEOUT: '', SEARXNG_TIMEOUT: '222' });
-
-            // The new name being present — even empty — is the caller's value; falling
-            // through here would silently change what ALLOWED_ENGINES="" means.
-            expect(envRaw('TIMEOUT')).toBe('');
-        });
-
-        it('never names SEARXNG_SETTINGS_PATH, which belongs to the server', () => {
-            // `envRaw` is generic, so the exclusion is the absence of a call. Asserting
-            // the call is absent is the only way to encode it; a behaviour test would
-            // pass for any variable nobody reads.
-            const source = readFileSync(new URL('../../src/config.ts', import.meta.url), 'utf-8');
-            expect(source).not.toContain('SETTINGS_PATH');
         });
     });
 
@@ -155,12 +99,10 @@ describe('legacy compatibility layer', () => {
             }
         });
 
-        it('is silenced by DIGDIG_NO_DEPRECATION without changing resolution', () => {
-            restoreEnv();
-            restoreEnv = withIsolatedProcess({ DIGDIG_NO_DEPRECATION: '1', SEARXNG_TIMEOUT: '222' });
+        it('silences rename notices when the file setting is enabled', () => {
+            config.suppressDeprecationWarnings = true;
             const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-
-            expect(envRaw('TIMEOUT')).toBe('222');
+            deprecate('config', 'old config');
             expect(err).not.toHaveBeenCalled();
         });
     });

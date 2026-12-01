@@ -5,6 +5,7 @@ import { delimiter, join, resolve, sep } from 'path';
 import type { ExtractedContent } from './extractor.js';
 import type { SearchResponse } from '../service.js';
 import { SearchError } from '../errors.js';
+import { providerCliEnv } from '../config.js';
 
 const exec = promisify(execFile);
 
@@ -27,7 +28,7 @@ function tavilyCommand(): { command: string; prefix: string[] } {
 
 function runTavily(args: string[], timeout: number) {
     const { command, prefix } = tavilyCommand();
-    return exec(command, [...prefix, ...args], { timeout, maxBuffer: 8 * 1024 * 1024, windowsHide: true });
+    return exec(command, [...prefix, ...args], { timeout, maxBuffer: 8 * 1024 * 1024, windowsHide: true, env: providerCliEnv('tavily') });
 }
 
 export type TavilyCliStatus = 'authenticated' | 'keyless' | 'not_installed' | 'unavailable';

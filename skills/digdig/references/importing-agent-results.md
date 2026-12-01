@@ -1,12 +1,12 @@
 # Importing Agent results into a session
 
-Any Agent tool — an MCP server, a host's own search, a CLI — can hand its results to `dg`. The CLI does not care where the content came from, only that it is valid UTF-8 JSON. One import path serves every host.
+Use this path for results from any host search tool, including tools without a dg provider adapter. For multi-round work, choose a session name and reuse it from the first import. A successful direct dg search with `--session` already writes its results.
 
 ## Why import at all
 
 Content that stays in a tool's response is re-read on every later turn that needs it. Importing it once puts it in the session, where `coverage`, `--quality` and `graph-*` read it without the model paying for it again.
 
-Importing does not avoid the first read: the model still saw the response to decide to import it. What it avoids is every read after that.
+If the host exposes tool responses to code, the host can also prepare the records and return just the import counts to the model.
 
 ## Two kinds
 
@@ -24,6 +24,9 @@ A title or URL you cannot read from the response is a record you do not import. 
 Either write the JSON under `<session>/agent-inputs/` and pass `--data-file`, or pipe it in with `--data-stdin`:
 
 ```bash
+# Host search: pipe a normalized array of {url, title, excerpt} records here.
+dg results-add my-session --kind search --tool <tool> --query "original query" --data-stdin
+
 # file form
 dg results-add my-session --kind extracted --data-file .digdig/sessions/my-session/agent-inputs/page.json
 
@@ -69,4 +72,4 @@ Then `--quality` reports the result as awaiting approval, and `--approve-file` /
 
 - Provider charges are unchanged. Importing moves text, it does not avoid the call.
 - `extracted` means "carries a body", not "verified". Provenance and completeness are the Agent's assessment; `--quality` reports the facts, it does not decide.
-- A failed import keeps whatever you staged, because that input is the only copy. Check the session before repeating a paid call.
+- Keep the original records until import succeeds. If the write fails, check the session and resubmit any missing records from that response.

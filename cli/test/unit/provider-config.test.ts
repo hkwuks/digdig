@@ -1,32 +1,48 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
-vi.mock('../../src/legacy.js', async original => ({
-    ...await original<typeof import('../../src/legacy.js')>(),
-    resolveConfigPath: () => null,
-}));
+const providers = ['ollama', 'deepseek', 'exa', 'tavily', 'firecrawl', 'jina'] as const;
+let dir: string;
 
 describe('provider API key configuration', () => {
     beforeEach(() => {
+        dir = mkdtempSync(join(tmpdir(), 'dg-config-keys-'));
+        vi.spyOn(process, 'cwd').mockReturnValue(dir);
+        vi.stubEnv('HOME', dir);
+        vi.stubEnv('USERPROFILE', dir);
         vi.resetModules();
-        for (const key of ['DIGDIG_OLLAMA_API_KEY', 'SEARXNG_OLLAMA_API_KEY', 'DIGDIG_DEEPSEEK_API_KEY', 'SEARXNG_DEEPSEEK_API_KEY']) vi.stubEnv(key, '');
+        for (const provider of providers) {
+            const variable = `${provider.toUpperCase()}_API_KEY`;
+            for (const prefix of ['', 'DIGDIG_', 'SEARXNG_']) vi.stubEnv(prefix + variable, '');
+        }
     });
-    afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
-
-    it('accepts the documented standard provider environment variables', async () => {
-        vi.stubEnv('OLLAMA_API_KEY', 'ollama-test');
-        vi.stubEnv('DEEPSEEK_API_KEY', 'deepseek-test');
-        const { config } = await import('../../src/config.js');
-        expect(config.ollamaApiKey).toBe('ollama-test');
-        expect(config.deepseekApiKey).toBe('deepseek-test');
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllEnvs();
+        vi.resetModules();
+        rmSync(dir, { recursive: true, force: true });
     });
 
-    it('keeps project-prefixed environment variables higher priority', async () => {
-        vi.stubEnv('OLLAMA_API_KEY', 'standard');
-        vi.stubEnv('DEEPSEEK_API_KEY', 'standard');
-        vi.stubEnv('DIGDIG_OLLAMA_API_KEY', 'project-ollama');
-        vi.stubEnv('DIGDIG_DEEPSEEK_API_KEY', 'project-deepseek');
+    it.each(providers)('reads the saved %s key and ignores inherited keys', async provider => {
+        const field = `${provider}ApiKey` as const;
+        const variable = `${provider.toUpperCase()}_API_KEY`;
+        for (const prefix of ['', 'DIGDIG_', 'SEARXNG_']) vi.stubEnv(prefix + variable, 'ignored');
+        expect((await import('../../src/config.js')).config[field]).toBe('');
+        writeFileSync(join(dir, 'digdig.config.json'), JSON.stringify({ [field]: 'saved' }));
+        vi.resetModules();
+        expect((await import('../../src/config.js')).config[field]).toBe('saved');
+    });
+
+    it('uses the first configuration file without merging in user secrets', async () => {
+        const userDir = join(dir, 'digdig');
+        mkdirSync(userDir);
+        writeFileSync(join(userDir, 'digdig.config.json'), JSON.stringify({ exaApiKey: 'user-key', timeout: 3000 }));
+        expect((await import('../../src/config.js')).config.exaApiKey).toBe('user-key');
+        writeFileSync(join(dir, 'digdig.config.json'), JSON.stringify({ feedbackLogging: true, suppressDeprecationWarnings: true }));
+        vi.resetModules();
         const { config } = await import('../../src/config.js');
-        expect(config.ollamaApiKey).toBe('project-ollama');
-        expect(config.deepseekApiKey).toBe('project-deepseek');
+        expect(config).toMatchObject({ exaApiKey: '', timeout: 25000, feedbackLogging: true, suppressDeprecationWarnings: true });
     });
 });

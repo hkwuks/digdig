@@ -1,6 +1,6 @@
 # SXNG DeepSearch SOP
 
-> **Proactive Deep Search**: When the user asks a question that requires multi-angle comparison, research, cross-validation, or any topic where simple search might not suffice, go straight to `--session` deep search. Do not start with simple search and "upgrade" later; creating a session from the first round costs nothing and gives you counted coverage facts, redundancy checks, and a knowledge graph from the start. When uncertain between L1 and L2, choose L2.
+> For comparisons, cross-validation, and multi-round research, choose one session name before the first search. Use a suitable search tool exposed by the host and import each round into that session. For standalone CLI work, native fusion, or a source accessible only through dg, pass the same session to dg.
 >
 > **Before using this SOP**: Read `skills/digdig/references/pipeline.md` first; it explains the data flow (single pending pool, batch approval, graph injection order). This SOP assumes you understand that pipeline.
 
@@ -32,7 +32,7 @@ Intent Analysis -> Query Planning (with coverage status) -> Multi-source Search 
 
 ### When to Use Simple Search (no `--session`)
 
-**Only use simple search when the question is a trivial single-fact lookup with no need for cross-validation.** If there's any chance more depth is needed, start with `--session`; it doesn't cost extra and preserves options.
+Use simple search for a single fact. If the question needs several sources or rounds, store results in a session from the first round.
 
 | Scenario | Example |
 |----------|---------|
@@ -57,7 +57,7 @@ Choose tool sequences based on problem complexity:
 **Tool Sequence**:
 
 ```bash
-# Step 1: Single search
+# Step 1: In an Agent host, use its search tool. Standalone CLI example:
 dg "FastAPI latest version" -l 5
 
 # Step 2 (optional): Extract official page for verification
@@ -82,7 +82,10 @@ dg extract --urls "https://pypi.org/project/fastapi/"
 **Tool Sequence**:
 
 ```bash
-# Step 1: Create Session
+# Step 1: Pipe the host's normalized search results into a named session.
+dg results-add vector-db --kind search --tool <tool> --query "vector database comparison" --data-stdin
+
+# For direct CLI search, use this alternative first step.
 dg --session new --owner "agent-1" --desc "Vector DB comparison" "vector database 2026 Pinecone Weaviate Qdrant comparison"
 
 # Step 2: Extract, then preprocess the extracted content
@@ -139,6 +142,8 @@ Before searching, create this plan in the Agent's working notes. It is not persi
 | Sub-question / Claim | Required evidence | Status | Next query, if needed |
 |---|---|---|---|
 | `<question>` | official / independent / counter-evidence / current source | unsearched | `<query only when a gap exists>` |
+
+Use the host search and import each result batch as in L2. For native multi-query fusion, the first CLI call can create the session:
 
 ```bash
 dg --session new --owner "researcher" --desc "RAG Vector DB deep research" --queries "vector database 2026 ranking,vector DB for RAG comparison"
@@ -315,8 +320,8 @@ dg strategy-info <session> --format json
 
 **Correct Response**:
 
-1. **Switch backends, not sessions.** Use alternative search tools (tavily, exa, open-web-search, web search MCP tools) to get results.
-2. **Inject all results into the current session** via `results-add`, retaining the query that produced them:
+1. Inspect any returned results. If the session write was unconfirmed or an import failed, check the session and retry the missing records from the original response.
+2. If a search gap remains, use a source allowed by the request. For a host search, import its results into the current session with the actual tool and query:
    ```bash
     dg results-add <session> --kind search --tool <tool> --query "failed-backend query" --data-file .digdig/sessions/<session>/agent-inputs/fallback-search.json
    ```

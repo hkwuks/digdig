@@ -729,7 +729,7 @@ npm install -g digdig
 
 > ⚠️ **从 `sxng-cli` 升级上来的用户注意**：`digdig` 接替 `sxng-cli`，版本号重新起算，所以 `digdig@0.0.2` **比** `sxng-cli@1.3.2` **新**，尽管数字更小。请先卸载旧包（`npm uninstall -g sxng-cli`），因为两份副本各用一个会话目录，互相看不见对方的会话。
 >
-> 过渡期共 5 个版本（到 `0.5.0` 为止），旧名一律继续可用：`sxng` 命令、`.sxng/` 会话、`sxng.config.json`、`SEARXNG_*` 环境变量。用到时会在 stderr 打一行 `[deprecation]`（可用 `DIGDIG_NO_DEPRECATION=1` 静默），`0.5.0` 起失效。迁移方式：`.sxng` → `.digdig`、`sxng.config.json` → `digdig.config.json`、`SEARXNG_*` → `DIGDIG_*`。
+> `sxng` 命令、`.sxng/` 会话和 `sxng.config.json` 保留到 `0.5.0`。在配置文件设置 `"suppressDeprecationWarnings": true` 可关闭旧名称提示。
 
 ```bash
 npx skills add hkwuks/digdig
@@ -801,7 +801,7 @@ npm link
 >      ```
 >      此时第 4 步的 `baseUrl` 使用 `http://localhost:8888`。
 > 2. **额外后端**（可选）：
->    - 向用户索取 Ollama 网页搜索 API key（https://ollama.com）和/或 DeepSeek Search API key（https://api-docs.deepseek.com/api/search），若都没有则跳过。两者都只在用 `-e ollama` / `-e deepseek` 显式选择时生效，都不是自动回退。
+>    - 如需直连搜索服务，用户可在本地运行 `dg init` 填写所需服务的 key。通过宿主 MCP 搜索时沿用宿主的凭据。
 > 3. **安装 CLI**：`npm install -g digdig`。
 > 4. **配置**：运行 `dg init`，填写 `baseUrl`（Docker 用 `http://localhost:8080`，venv 用 `http://localhost:8888`）、超时时间，以及用户提供的 API key。
 > 5. **验证**：运行 `dg --health` 和 `dg "hello world"`，报告结果。
@@ -846,10 +846,6 @@ obscura --version
 2. **配置 CLI：**
    ```bash
    dg init
-   ```
-   或设置环境变量：
-   ```bash
-   export DIGDIG_BASE_URL=http://your-searxng-instance:8080
    ```
 
 3. **执行搜索：**
@@ -901,7 +897,7 @@ obscura --version
 | `dg graph-pending <session>` | 列出待重新确认来源的图事实 |
 | `dg source-relations <session> --claim-id <id> [--data-file <path>]` | 查看或记录来源判断 |
 | `dg --health` | 检查 SearXNG 后端健康状态（Ollama/DeepSeek 没有健康检查接口） |
-| `dg --engines-list` | 列出可用搜索引擎 |
+| `dg --engines-list` | 查看 CLI 的搜索引擎和服务配置 |
 | `dg --categories-list` | 列出可用分类 |
 | `dg --help` | 显示帮助信息 |
 
@@ -958,39 +954,36 @@ dg --categories-list
 
 ## ⚙️ 配置
 
-配置优先级（从高到低）：
-1. 环境变量
-2. 本地配置文件（`./digdig.config.json`）
-3. 全局配置文件（`~/digdig/digdig.config.json`）
-4. 默认值
+日常使用时，运行 `dg init` 将设置保存到 `~/digdig/digdig.config.json`。本地调试时，在运行 dg 的目录放一份 `digdig.config.json`。dg 在该目录优先读取项目文件，`dg init` 也会编辑它，未填写的字段使用内置默认值。例如，在项目文件中设置 `"feedbackLogging": true`，即可只为该项目开启诊断日志。
 
-### 环境变量
+| 字段 | 用途 | 默认值 |
+|---|---|---|
+| `baseUrl` | SearXNG 实例地址 | `""` |
+| `defaultEngine` | 默认引擎 | `""` |
+| `allowedEngines` | 允许使用的引擎列表 | `[]` |
+| `defaultLimit` | 搜索结果数 | `10` |
+| `defaultFormat` | 默认输出格式 | `"md"` |
+| `useProxy` | 为 SearXNG 启用代理 | `false` |
+| `proxyUrl` | 代理地址 | `""` |
+| `timeout` | 请求超时时间（毫秒） | `25000` |
+| `redundancyThreshold` | 查询去重的词级相似度阈值 | `0.7` |
+| `redundancyBigramThreshold` | 短查询的二元组相似度阈值 | `0.5` |
+| `feedbackLogging` | 启用本地诊断日志 | `false` |
+| `suppressDeprecationWarnings` | 关闭旧名称提示 | `false` |
 
-| 变量 | 说明 | 默认值 |
-|------|------|--------|
-| `DIGDIG_BASE_URL` | SearXNG 服务器 URL | *（必填）* |
-| `DIGDIG_DEFAULT_ENGINE` | 默认搜索引擎 | *（无）* |
-| `DIGDIG_ALLOWED_ENGINES` | 逗号分隔的允许引擎列表 | *（全部）* |
-| `DIGDIG_DEFAULT_LIMIT` | 默认结果数限制 | `10` |
-| `DIGDIG_DEFAULT_FORMAT` | 默认输出格式（`md` 或 `json`） | `md` |
-| `DIGDIG_USE_PROXY` | 是否使用代理（`true`/`false`） | `false` |
-| `DIGDIG_PROXY_URL` | 代理 URL | *（无）* |
-| `DIGDIG_TIMEOUT` | 请求超时时间（毫秒） | `25000` |
-| `DIGDIG_REDUNDANCY_THRESHOLD` | 词级 Jaccard 冗余阈值 | `0.7` |
-| `DIGDIG_REDUNDANCY_BIGRAM_THRESHOLD` | 二元组 Jaccard 冗余阈值（短查询） | `0.5` |
-| `OLLAMA_API_KEY` | [Ollama 网页搜索](https://ollama.com) API 密钥；通过 `-e ollama` 或引擎配置选择（不是自动回退） | *（无）* |
-| `DEEPSEEK_API_KEY` | [DeepSeek Search](https://api-docs.deepseek.com/api/search) API 密钥（可选后端；按成功请求计费） | *（无）* |
-| `EXA_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `JINA_API_KEY` | 对应服务的 API 密钥；可通过 `-e exa`、`-e tavily`、`-e firecrawl`、`-e jina` 搜索，也可用于抽取回退 | *（无）* |
+六个直连服务的 key 保存在配置文件的 `ollamaApiKey`、`deepseekApiKey`、`exaApiKey`、`tavilyApiKey`、`firecrawlApiKey`、`jinaApiKey` 字段。向导隐藏输入，回车跳过或保留已有值。此前使用环境变量的用户，升级时请将所需设置填入该文件。
 
-搜索与抽取优先复用已认证的 Tavily / 官方 Firecrawl CLI；CLI 不可用时使用对应环境变量。Exa 和 Jina 直连分别读取 `EXA_API_KEY`、`JINA_API_KEY`。无密钥时 Tavily CLI 也可使用限额内的免密模式。Ollama、DeepSeek 接受配置文件或对应环境变量，`DIGDIG_` 前缀变量优先。Agent 私有 MCP 认证不会自动共享给 dg；Agent 可调用工具并导入会话。宿主返回什么都行——MCP 结果、原生工具调用、已经抓到的页面——都是一条命令导入，来源可以是会话内文件，也可以是 stdin。正文能不能不进模型上下文取决于宿主：只有在能从代码里调用工具、并且只把代码的输出交回模型时，那一次读取才省得掉；省不掉时，导入一次至少能让同一段正文不在后续轮次被反复读取。任何宿主的凭据都不共享，provider 计费也不变。详见 [`skills/digdig/references/importing-agent-results.md`](skills/digdig/references/importing-agent-results.md)。请不要把密钥提交到仓库。
+交互研究时，Agent 优先调用宿主里适合当前查询的 MCP 或内置搜索工具。脚本、基准测试、需要 dg 做多查询或多服务融合、用户明确要求通过 dg 搜索，或指定来源只能通过 dg 访问时，走 CLI 直连。所有搜索工具都按这条规则选择，包括仅在宿主中可用的工具。用户指定了来源或私有实例时，所选工具必须能访问该来源。
+
+查单个事实可以直接使用宿主结果。多轮研究从第一次搜索起就复用同一个会话名，把宿主返回的记录通过 stdin 交给 `dg results-add <session> --kind search --tool <tool> --query "<原查询>" --data-stdin`。只有核对过来源和完整性的网页正文才用 `--kind extracted` 并记录抽取工具。导入失败时，检查会话，用原响应补写缺失记录。宿主支持在代码里直接处理工具响应时，可以只把导入数量返回给模型。详见[宿主结果导入说明](skills/digdig/references/importing-agent-results.md)。
+
+dg 也可复用已认证的 Tavily 或官方 Firecrawl CLI。Tavily CLI 支持限额内的免密模式。请不要把密钥提交到仓库。
 
 `dg --engines-list` 的 `providers` 区分 `not_configured` 与 `unverified`：后者只表示已配置或本机工具可启动，不代表密钥有效；不会向外部搜索服务发送付费探测。SearXNG 的引擎发现仍可能访问其 `/config`。实际搜索返回的 `providerResults` 按查询和工具报告成功/失败、`received`（服务返回数量）和 `returned`（过滤、融合和限制后返回数量）；同时指定会话并成功写入时，返回结果已在该会话中。Agent 应先使用这些结果，只有零结果、失败、不支持或仍有证据缺口时才考虑补充外部搜索；主动刷新和独立验证仍可按需进行。会话写入失败时，`partialResults` 可帮助恢复已获得的结果，`sessionWrite: unconfirmed` 表示需先检查会话，不要直接重复请求。
 
 Jina 搜索的 `contentCompleteness: unverified` 表示正文完整性未确认；`--quality` 会提示可能受影响的历史记录，不改写会话。独立 Agent 的并发调用不会被自动拦截或跨进程去重。
 
-引擎选择依次使用显式 `--engines`、`DIGDIG_DEFAULT_ENGINE`、`DIGDIG_ALLOWED_ENGINES`；均为空时由后端选择默认引擎。非空允许列表也会约束默认引擎。外部提供商通常需要 API 密钥，且可能产生费用；已安装的 Tavily CLI 也可以使用其无密钥模式。
-
-> `SEARXNG_*` 旧变量名在 `0.5.0` 前仍会被读取，用到时在 stderr 打一行 `[deprecation]`；两者同时设置时 `DIGDIG_*` 优先。
+引擎选择依次使用显式 `--engines`、`defaultEngine`、`allowedEngines`；均为空时由后端选择默认引擎。非空允许列表也会约束默认引擎。外部提供商通常需要 API 密钥，且可能产生费用；已安装的 Tavily CLI 也可以使用其无密钥模式。
 
 ### 配置文件
 
@@ -1013,6 +1006,12 @@ Jina 搜索的 `contentCompleteness: unverified` 表示正文完整性未确认�
   "timeout": 25000,
   "ollamaApiKey": "",
   "deepseekApiKey": "",
+  "exaApiKey": "",
+  "tavilyApiKey": "",
+  "firecrawlApiKey": "",
+  "jinaApiKey": "",
+  "feedbackLogging": false,
+  "suppressDeprecationWarnings": false,
   "redundancyThreshold": 0.7,
   "redundancyBigramThreshold": 0.5
 }
@@ -1242,7 +1241,7 @@ dg doc-search <session-name> "关键词" --path ./docs
 
 1. **Defuddle + linkedom**（默认，轻量）— 使用 linkedom 解析原始 HTML，通过 Defuddle 提取可读内容。速度快，无需浏览器。
 2. **Obscura**（JS 渲染回退）— 当 Defuddle 提取内容过少（< 50 字符）时，Obscura 使用 V8 JS 引擎渲染页面并重新提取。使用 `--obscura` 启用。
-3. **Jina Reader** — 可通过 `--jina` 显式选择；设置 `JINA_API_KEY` 后也可按支持的类型自动回退，仍受速率限制。
+3. **Jina Reader** — 可通过 `--jina` 显式选择；在配置文件填写 `jinaApiKey` 后也可按支持的类型自动回退，仍受速率限制。
 
 
 本地抽取无正文时，已配置密钥的 Exa、Tavily、Firecrawl、Ollama、DeepSeek 和 Jina 可按内容类型依次回退；这些服务可能计费。已认证的 Tavily 和官方 Firecrawl CLI 可优先参与搜索和抽取；无密钥时 Tavily CLI 也可使用受限模式。明确为 PDF 时只调用已核实支持 PDF 的服务；JSON、图片等不会交给仅支持网页正文的回退。已有正文（包括短正文）不会为凑长度而重复付费抽取。Agent 可把宿主工具取得的完整正文通过 `results-add --kind extracted` 加入现有会话。
@@ -1347,4 +1346,4 @@ digdig 的深度搜索工作流（会话积累、可数覆盖事实、知识图�
 
 ## 本地反馈日志
 
-日志默认关闭；临时设置 `DIGDIG_LOG=1` 可记录搜索及正文抽取的关键阶段。文件位于用户主目录 `digdig/logs/feedback.jsonl`，每个文件最多 10 MiB，保留当前文件及 4 个轮转文件。日志只保存在本地，请检查后手动提供，不会自动上传。日志包含固定的阶段、时间、耗时、数量、提供商或抽取方法和错误类别，不包含查询、网址、正文、路径、凭据或原始异常。异步写入在异常退出或并发争用时可能丢失事件。进程崩溃留下 `.feedback.lock` 时，确认无其他日志写入进程后可手动删除。更多用法见 CLI README。
+日志默认关闭；在配置文件设置 `"feedbackLogging": true` 可记录搜索及正文抽取的关键阶段。文件位于用户主目录 `digdig/logs/feedback.jsonl`，每个文件最多 10 MiB，保留当前文件及 4 个轮转文件。日志只保存在本地，请检查后手动提供，不会自动上传。日志包含固定的阶段、时间、耗时、数量、提供商或抽取方法和错误类别，不包含查询、网址、正文、路径、凭据或原始异常。异步写入在异常退出或并发争用时可能丢失事件。进程崩溃留下 `.feedback.lock` 时，确认无其他日志写入进程后可手动删除。更多用法见 CLI README。

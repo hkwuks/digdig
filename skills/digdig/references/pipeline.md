@@ -29,10 +29,9 @@ L2/L3 only
 
 | Source | Command | Status |
 |--------|---------|--------|
-| SearXNG search (default backend) | `dg --session <session> "query"` | pending |
-| Ollama web search (L1) | `dg --session <session> --engines ollama "query"` | pending |
-| DeepSeek Search (L1) | `dg --session <session> --engines deepseek "query"` | pending |
-| External search | `dg results-add <session> --kind search --tool <tool> --query "source query" --data-file <session-input>` | pending, requires extraction |
+| Interactive host search (MCP or built-in tool) | Pipe records to `dg results-add <session> --kind search --tool <tool> --query "source query" --data-stdin` | pending, requires extraction |
+| Direct CLI search (SearXNG by default) | `dg --session <session> "query"` | pending |
+| Direct CLI search with selected providers or engines | `dg --session <session> -e <engines> "query"` | pending |
 | External extracted body | `dg results-add <session> --kind extracted --tool <tool> --query "source query" --data-file <session-input>` | pending approval |
 | Content extraction | `dg extract --session <session>` | updates content, same status |
 | Entity/edge injection | `dg graph-add <session> --data-file <session-input>` | entities/edges only |

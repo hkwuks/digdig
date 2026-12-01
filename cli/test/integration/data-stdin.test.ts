@@ -11,6 +11,7 @@ import { existsSync } from 'fs';
 import { spawn } from 'child_process';
 import { join, resolve } from 'path';
 import { tmpdir } from 'os';
+import { loadSessionResults } from '../../src/deep/session.js';
 
 const cli = resolve('dist/index.js');
 
@@ -71,6 +72,25 @@ describe('results-add --data-stdin', () => {
         expect(approval.code).toBe(0);
         expect(JSON.parse(approval.stdout).data).toMatchObject({ approved: 1 });
         expect(JSON.parse((await run(cli, qualityArgs)).stdout).data.pending).toHaveLength(0);
+    }, 60_000);
+
+    it('keeps origins from a provider tool and a host-only search in the same session', async () => {
+        const research = join(home, 'multi-tool');
+        const url = 'https://example.org/shared';
+        const origins = [
+            { tool: 'tavily', query: 'original search' },
+            { tool: 'host-web-search', query: 'follow-up search' },
+        ];
+        for (const { tool, query } of origins) {
+            const imported = await run(cli, [
+                'results-add', research, '--kind', 'search', '--tool', tool, '--query', query, '--data-stdin',
+            ], JSON.stringify([{ url, title: 'Shared source', excerpt: 'Discovery snippet.' }]));
+            expect(imported.code).toBe(0);
+            expect(JSON.parse(imported.stdout).data).toMatchObject({ total: 1, pendingExtraction: 1 });
+        }
+        const records = loadSessionResults(research);
+        expect(records).toHaveLength(1);
+        expect(records[0].origins).toEqual(expect.arrayContaining(origins.map(origin => expect.objectContaining(origin))));
     }, 60_000);
 
     it('fails before touching the session when stdin is empty', async () => {

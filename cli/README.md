@@ -52,7 +52,7 @@ npm install -g digdig
 
 This installs three names for the same program: **`dg`** (recommended, short), **`digdig`** (explicit), and the transitional **`sxng`** alias.
 
-> ⚠️ **Upgrading from `sxng-cli`?** The new package is `digdig`; version numbers restart, so `digdig@0.0.2` is newer than `sxng-cli@1.3.2`. Uninstall the old package first. The `sxng` command, `.sxng/` sessions, `sxng.config.json`, and `SEARXNG_*` variables keep working (with a `[deprecation]` line on stderr) until `0.5.0`.
+> ⚠️ **Upgrading from `sxng-cli`?** The new package is `digdig`; version numbers restart, so `digdig@0.0.2` is newer than `sxng-cli@1.3.2`. Uninstall the old package first. The `sxng` command, `.sxng/` sessions and `sxng.config.json` keep working (with a `[deprecation]` line on stderr) until `0.5.0`.
 
 ```bash
 npx skills add hkwuks/digdig
@@ -93,10 +93,6 @@ obscura --version
 1. **Configure the CLI:**
    ```bash
    dg init
-   ```
-   Or set environment variable:
-   ```bash
-   export DIGDIG_BASE_URL=http://your-searxng-instance:8080
    ```
 
 2. **Perform a search:**
@@ -146,7 +142,7 @@ obscura --version
 | `dg review-list <session>` | List reviews |
 | `dg graph-pending <session>` | List graph facts awaiting source reconfirmation |
 | `dg --health` | Check the SearXNG backend health (Ollama/DeepSeek have no health endpoint) |
-| `dg --engines-list` | List available search engines (includes `ollama` if configured) |
+| `dg --engines-list` | List CLI search engines and provider configuration |
 | `dg --categories-list` | List available categories |
 
 ### Search Options
@@ -197,36 +193,30 @@ dg --engines-list
 
 ## ⚙️ Configuration
 
-Configuration priority (highest to lowest):
-1. Environment variables
-2. Local config file (`./digdig.config.json`)
-3. Global config file (`~/digdig/digdig.config.json`)
-4. Default values
+Run `dg init` for everyday use to save your settings in `~/digdig/digdig.config.json`. For local debugging, place a `digdig.config.json` in the directory where you run dg. It becomes the active configuration for that directory, and `dg init` there edits the project file. Missing fields use built-in defaults. To enable diagnostics for just that project, set `"feedbackLogging": true` in its file.
 
-### Environment Variables
+| Field | Purpose | Default |
+|---|---|---|
+| `baseUrl` | SearXNG instance URL | `""` |
+| `defaultEngine` | Default engine | `""` |
+| `allowedEngines` | Allowed engine list | `[]` |
+| `defaultLimit` | Search result limit | `10` |
+| `defaultFormat` | Default output format | `"md"` |
+| `useProxy` | Use a proxy for SearXNG | `false` |
+| `proxyUrl` | Proxy URL | `""` |
+| `timeout` | Request timeout in ms | `25000` |
+| `redundancyThreshold` | Word similarity threshold for redundant queries | `0.7` |
+| `redundancyBigramThreshold` | Bigram similarity threshold for short queries | `0.5` |
+| `feedbackLogging` | Enable local feedback logging | `false` |
+| `suppressDeprecationWarnings` | Silence rename notices | `false` |
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DIGDIG_BASE_URL` | SearXNG server URL | *(required)* |
-| `DIGDIG_DEFAULT_ENGINE` | Default search engine | *(none)* |
-| `DIGDIG_ALLOWED_ENGINES` | Comma-separated allowed engines | *(all)* |
-| `DIGDIG_DEFAULT_LIMIT` | Default result limit | `10` |
-| `DIGDIG_DEFAULT_FORMAT` | Default output format (`md` or `json`) | `md` |
-| `DIGDIG_USE_PROXY` | Use proxy (`true`/`false`) | `false` |
-| `DIGDIG_PROXY_URL` | Proxy URL | *(none)* |
-| `DIGDIG_TIMEOUT` | Request timeout in ms | `25000` |
-| `DIGDIG_REDUNDANCY_THRESHOLD` | Word-level Jaccard threshold for redundancy | `0.7` |
-| `DIGDIG_REDUNDANCY_BIGRAM_THRESHOLD` | Bigram-level Jaccard threshold (short queries) | `0.5` |
-| `OLLAMA_API_KEY` | [Ollama web search](https://ollama.com) API key; select via `-e ollama` or engine configuration (not an automatic fallback) | *(none)* |
-| `DEEPSEEK_API_KEY` | [DeepSeek Search](https://api-docs.deepseek.com/api/search) API key (optional backend; billed per successful request) | *(none)* |
-| `EXA_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `JINA_API_KEY` | Service keys for compatible extraction and explicit search via `-e exa`, `-e tavily`, `-e firecrawl`, or `-e jina` | *(none)* |
+The six direct providers use the `ollamaApiKey`, `deepseekApiKey`, `exaApiKey`, `tavilyApiKey`, `firecrawlApiKey`, and `jinaApiKey` fields. The wizard hides key input. Press Enter to skip a service or keep its saved key. When upgrading from environment-based configuration, enter the settings you use in this file.
 
+For interactive research, prefer a suitable search tool exposed by the Agent host, including MCP and built-in search. Use dg directly for scripts, benchmarks, native fusion, an explicit dg request, or a source available only through dg. Honor the requested provider or private instance. For a single fact, use the response directly. For multi-round work, pipe the host results into `dg results-add <session> --kind search --tool <tool> --query "<original query>" --data-stdin` with one session across tools. Use `--kind extracted` for an assessed page body with its extractor.
 
-`dg --engines-list` reports configuration as `not_configured` or `unverified`, not successful authentication; external providers are not probed with paid searches. Search output includes per-query `providerResults` with status, provider-returned and actually returned counts. In a successful session call, returned results are already stored; an Agent should consume them before using its own tool. Zero results or missing evidence can justify a follow-up. A session error may carry `partialResults` with `sessionWrite: unconfirmed`; inspect and import rather than automatically re-run the search. Jina search content has unverified completeness and `--quality` identifies possible historical cases without modifying them.
+`dg --engines-list` reports CLI configuration as `not_configured` or `unverified`. It does not probe external providers with paid searches. Inspect `providerResults` for the status and result counts of each native query. A successful native session search already stored its results. For an import error or a native response with `partialResults` and `sessionWrite: unconfirmed`, check the session and retry missing records from the original response. Jina search marks body completeness as unverified, and `--quality` identifies possible historical cases.
 
-Engine selection uses explicit `--engines`, then `DIGDIG_DEFAULT_ENGINE`, then `DIGDIG_ALLOWED_ENGINES`; when all are empty, the backend chooses its defaults. A nonempty allowlist also restricts the default engine. Configured external providers must have API keys and may incur charges.
-
-> `SEARXNG_*` variable names are still read until `0.5.0` and emit one `[deprecation]` line on stderr; `DIGDIG_*` wins when both are set.
+Engine selection uses explicit `--engines`, then `defaultEngine`, then `allowedEngines`; when all are empty, the backend chooses its defaults. A nonempty allowlist also restricts the default engine.
 
 ### Config File
 
@@ -244,6 +234,12 @@ Create `digdig.config.json`:
   "timeout": 25000,
   "ollamaApiKey": "",
   "deepseekApiKey": "",
+  "exaApiKey": "",
+  "tavilyApiKey": "",
+  "firecrawlApiKey": "",
+  "jinaApiKey": "",
+  "feedbackLogging": false,
+  "suppressDeprecationWarnings": false,
   "redundancyThreshold": 0.7,
   "redundancyBigramThreshold": 0.5
 }
@@ -364,7 +360,7 @@ Options on these commands:
 
 ### External Search Results
 
-Authenticated Tavily and official Firecrawl CLIs are preferred without copying credentials; dg uses the corresponding environment variable when the CLI is unavailable. Host-private MCP tools remain available through Agent calls and import: whatever a host returns can be handed to `results-add` from a session-scoped file or from stdin, and the same command works in every host. Whether the body stays out of the model's context depends on the host, not on dg. No host's credentials are shared, and provider charges are unchanged.
+Authenticated Tavily and official Firecrawl CLIs are preferred without copying credentials; dg uses the saved provider key when the CLI is unavailable. Host-private MCP tools remain available through Agent calls and import: whatever a host returns can be handed to `results-add` from a session-scoped file or from stdin, and the same command works in every host. Whether the body stays out of the model's context depends on the host, not on dg. No host's credentials are shared, and provider charges are unchanged.
 
 Results from other search tools (Tavily, Exa, etc.) can be injected into any active session via `results-add`, following the same pipeline as native dg results:
 
@@ -486,6 +482,6 @@ MIT
 
 ## 本地反馈日志
 
-日志默认关闭。需要排查搜索或正文抽取时，可为单次命令设置 `DIGDIG_LOG=1`（PowerShell：`$env:DIGDIG_LOG='1'; dg "查询"`；结束后执行 `Remove-Item Env:DIGDIG_LOG`）。日志写入用户主目录下的 `digdig/logs/feedback.jsonl`，每个文件最多 10 MiB，最多保留当前文件和 4 个轮转文件。日志只在本地保存，不自动上传；请检查后手动提供。
+日志默认关闭。需要排查搜索或正文抽取时，可在配置文件设置 `"feedbackLogging": true`。日志写入用户主目录下的 `digdig/logs/feedback.jsonl`，每个文件最多 10 MiB，最多保留当前文件和 4 个轮转文件。日志只在本地保存，不自动上传；请检查后手动提供。
 
 记录包含运行标识、时间、固定阶段、状态、耗时、数量、提供商或抽取方法、受控错误类别；不写入查询、网址、正文、标题、路径、凭据或原始错误。异步写入是尽力而为，进程异常退出、写入失败或并发争用时可能丢失事件。若进程崩溃后遗留 `digdig/logs/.feedback.lock`，确认没有其他 digdig 日志写入进程后可手动删除该锁文件。

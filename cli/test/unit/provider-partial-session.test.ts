@@ -11,14 +11,15 @@ vi.mock('../../src/deep/session.js', async original => {
 import { runCli } from '../../src/runCli.js';
 import { config } from '../../src/config.js';
 
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('returns already obtained results when a session write fails', async () => {
     const root = mkdtempSync(join(tmpdir(), 'digdig-partial-'));
     const oldBase = config.baseUrl;
+    const oldExaKey = config.exaApiKey;
     const oldAllowed = config.allowedEngines;
     config.baseUrl = ''; config.allowedEngines = [];
-    vi.stubEnv('EXA_API_KEY', 'fake-key');
+    config.exaApiKey = 'fake-key';
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ results: [{ title: 'Page', url: 'https://example.com' }] })));
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
@@ -29,5 +30,5 @@ it('returns already obtained results when a session write fails', async () => {
         expect(envelope.error.details.sessionWrite).toBe('unconfirmed');
         expect(envelope.error.details.partialResults).toEqual(expect.arrayContaining([expect.objectContaining({ url: 'https://example.com', engine: 'exa' })]));
         expect(envelope.error.details.providerResults).toEqual(expect.arrayContaining([expect.objectContaining({ provider: 'exa', status: 'ok', returned: 1 })]));
-    } finally { config.baseUrl = oldBase; config.allowedEngines = oldAllowed; rmSync(root, { recursive: true, force: true }); }
+    } finally { config.baseUrl = oldBase; config.allowedEngines = oldAllowed; config.exaApiKey = oldExaKey; rmSync(root, { recursive: true, force: true }); }
 });

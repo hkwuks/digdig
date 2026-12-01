@@ -6,6 +6,7 @@
  * distinct validation failures recording as one string, and the extraction
  * fallback chain recording nothing at all.
  */
+import { config } from '../../src/config.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, rm } from 'fs/promises';
 import { join, resolve } from 'path';
@@ -25,7 +26,7 @@ beforeAll(async () => {
     home = paths.home;
     log = join(home, 'digdig', 'logs', 'feedback.jsonl');
 });
-beforeEach(() => { delete process.env.DIGDIG_LOG; });
+beforeEach(() => { config.feedbackLogging = false; });
 afterAll(async () => { await rm(home, { recursive: true, force: true }); });
 
 async function waitFor(predicate: () => Promise<boolean>): Promise<void> {
@@ -54,7 +55,7 @@ describe('feedbackError', () => {
 
 describe('vocabulary', () => {
     it('records every search provider the classifier knows', async () => {
-        process.env.DIGDIG_LOG = '1';
+        config.feedbackLogging = true;
         for (const provider of SEARCH_PROVIDERS) feedbackLog('provider', 'start', { provider });
         await waitFor(async () => (await readFile(log, 'utf8').catch(() => '')).split('\n').filter(Boolean).length >= SEARCH_PROVIDERS.length);
         const recorded = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line)).map(record => record.provider);
@@ -62,7 +63,7 @@ describe('vocabulary', () => {
     });
 
     it('refuses a provider the classifier does not know', async () => {
-        process.env.DIGDIG_LOG = '1';
+        config.feedbackLogging = true;
         feedbackLog('provider', 'ok', { provider: 'invented-provider' } as never);
         await waitFor(async () => (await readFile(log, 'utf8').catch(() => '')).includes('invented-provider') === false);
         await new Promise(done => setTimeout(done, 80));
@@ -72,8 +73,7 @@ describe('vocabulary', () => {
 
 describe('validation failures', () => {
     it('records the envelope code instead of a single validation string', async () => {
-        process.env.DIGDIG_LOG = '1';
-        const { config } = await import('../../src/config.js');
+        config.feedbackLogging = true;
         const { runCli } = await import('../../src/runCli.js');
         const output = vi.spyOn(console, 'log').mockImplementation(() => {});
         const previousBase = config.baseUrl;

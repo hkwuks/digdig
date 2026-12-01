@@ -280,5 +280,5 @@ npx vitest run test/unit/deep/dedupe.test.ts
 
 - 不要在 `main` 上直接提交 —— 走分支和 PR。**例外见「Pull Request → 什么不用走 PR」**：仓库杂务（归档、版本号）对有 `main` 推送权限的人直接推。
 - 不要提交 `.digdig/` 下的 session 数据 —— 已在 `.gitignore` 里。
-- 不要提交密钥或 token。配置优先级见 `README.md`，密钥放环境变量或本地 config 文件。
+- 不要提交密钥或 token。配置优先级见 `README.md`，密钥填写在本地 digdig.config.json 中。
 - 不要为了让 CI 变绿而删测试或放宽断言。修代码，或者说明为什么测试本身是错的。

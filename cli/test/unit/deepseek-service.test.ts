@@ -160,7 +160,7 @@ describe('DeepSeekService', () => {
         expect(error.code).toBe('AUTH_FAILED');
         expect(error.status).toBe(401);
         expect(error.retryable).toBe(false);
-        expect(error.hint).toContain('DEEPSEEK_API_KEY');
+        expect(error.hint).toContain('deepseekApiKey');
         expect(error.hint).not.toContain('SearXNG');
     });
 
