@@ -1,12 +1,12 @@
 # 搜索图片身份与 Jina 搜索条数
 > Task version: v1
-> Status: checking
+> Status: completed
 
 ## Related Todos
 
-- Primary Todo accepted: no
-- TF-20261201-1965a6（主项）：验证同页多图和不同来源的结果、会话与计数。
-- TF-20261201-dd5a28：验证 Jina 搜索参数、返回条数和上限回执。
+- Primary Todo accepted: yes
+- TF-20261201-1965a6（主项）已验证同页多图、跨来源图片、会话与计数。用户在收到验证结果后要求提交 PR。
+- TF-20261201-dd5a28 已验证 Jina 搜索参数、返回条数和上限回执，随同一 PR 提交。
 
 ## Reference Pointers
 

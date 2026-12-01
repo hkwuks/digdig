@@ -1,6 +1,6 @@
 # 搜索图片身份与 Jina 搜索请求条数
 > Task version: v1
-> Status: checking
+> Status: completed
 
 ## Task Kind
 
