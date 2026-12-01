@@ -65,9 +65,10 @@ it('saves optional provider keys and preserves existing keys without echoing the
         for (const key of [...keys.filter(Boolean), replacement]) expect(second).not.toContain(key);
 
         const projectFile = join(home, 'digdig.config.json');
-        await writeFile(projectFile, JSON.stringify({ timeout: 31000 }));
+        const projectSettings = { timeout: 31000, tavilyApiKey: 'project-tavily-key' };
+        await writeFile(projectFile, '\uFEFF' + JSON.stringify(projectSettings));
         await runWizard(home, ['', '', '', '', '', 'project-jina-key'], true);
-        expect(JSON.parse(await readFile(projectFile, 'utf8'))).toMatchObject({ timeout: 31000, jinaApiKey: 'project-jina-key', exaApiKey: '' });
+        expect(JSON.parse(await readFile(projectFile, 'utf8'))).toMatchObject({ ...projectSettings, jinaApiKey: 'project-jina-key', exaApiKey: '' });
         expect(JSON.parse(await readFile(configFile, 'utf8')).exaApiKey).toBe(replacement);
     } finally {
         await rm(home, { recursive: true, force: true });
