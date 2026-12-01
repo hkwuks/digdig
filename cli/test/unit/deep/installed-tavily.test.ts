@@ -11,7 +11,9 @@ describe('installed Tavily', () => {
     it('recognizes a working CLI and rejects a broken installation', async () => {
         execute.mockReset().mockResolvedValueOnce({ stdout: JSON.stringify({ version: '1.0.1', authenticated: true }) })
             .mockResolvedValueOnce({ stdout: 'not JSON' }).mockRejectedValueOnce(new Error('missing interpreter'));
+        vi.stubEnv('TAVILY_API_KEY', 'inherited-test-key');
         expect(await installedTavilyReady()).toBe(true);
+        expect(execute.mock.calls[0][2].env).not.toHaveProperty('TAVILY_API_KEY');
         expect(await installedTavilyReady()).toBe(false);
         expect(await installedTavilyReady()).toBe(false);
     });

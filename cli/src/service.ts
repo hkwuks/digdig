@@ -146,6 +146,7 @@ export class SearXNGService {
     constructor() {
         const axiosConfig: any = {
             baseURL: config.baseUrl,
+            proxy: false,
             timeout: config.timeout,
             headers: {
                 'Accept': 'application/json',

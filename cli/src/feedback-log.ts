@@ -4,6 +4,7 @@ import { join } from 'path';
 import { appendFile, mkdir, open, rename, stat, unlink } from 'fs/promises';
 import { SEARCH_ERROR_CODES, SEARCH_PROVIDERS } from './errors.js';
 import { SESSION_ERROR_CODES } from './deep/session-lock.js';
+import { config } from './config.js';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const runId = randomUUID();
@@ -78,7 +79,7 @@ function drain(): void {
 }
 
 export function feedbackLog(event: Event, status: Status, fields: LogFields = {}): void {
-    if (process.env.DIGDIG_LOG !== '1' || !events.includes(event) || !statuses.includes(status)) return;
+    if (!config.feedbackLogging || !events.includes(event) || !statuses.includes(status)) return;
     const record: Record<string, string | number> = { time: new Date().toISOString(), runId, event, status };
     for (const key of ['durationMs', 'count', 'total', 'failed'] as const) {
         const value = fields[key];

@@ -2,45 +2,32 @@
  * digdig - Interactive Configuration Setup
  */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
-import { resolve } from 'path';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'fs';
+import { randomUUID } from 'crypto';
+import { dirname, resolve } from 'path';
 import { homedir } from 'os';
 import readline from 'readline';
-import { resolveConfigPath } from './legacy.js';
+import { Writable } from 'stream';
+import { DEFAULT_CONFIG, EXTERNAL_PROVIDERS, resolveConfigPath, type SearXNGConfig } from './config.js';
+import { PROVIDER_LABEL } from './errors.js';
 
-export interface SearXNGConfig {
-    baseUrl: string;
-    defaultEngine: string;
-    allowedEngines: string[];
-    defaultLimit: number;
-    useProxy: boolean;
-    proxyUrl: string;
-    timeout: number;
-    ollamaApiKey: string;
-    deepseekApiKey: string;
-}
-
-const DEFAULT_CONFIG: SearXNGConfig = {
-    baseUrl: 'http://localhost:8080',
-    defaultEngine: '',
-    allowedEngines: [],
-    defaultLimit: 10,
-    useProxy: false,
-    proxyUrl: '',
-    // Same default as config.ts, so `init` does not write a value the README
-    // would then have to contradict.
-    timeout: 25000,
-    ollamaApiKey: '',
-    deepseekApiKey: ''
-};
+export type { SearXNGConfig } from './config.js';
 
 class ConfiguratorInterface {
     private rl: readline.Interface;
+    private hideInput = false;
 
     constructor() {
         this.rl = readline.createInterface({
             input: process.stdin,
-            output: process.stdout
+            terminal: Boolean(process.stdin.isTTY),
+            historySize: 0,
+            output: new Writable({
+                write: (chunk, _encoding, done) => {
+                    if (!this.hideInput) process.stdout.write(chunk);
+                    done();
+                },
+            }),
         });
     }
 
@@ -61,6 +48,18 @@ class ConfiguratorInterface {
         return answer.toLowerCase() === 'y' || answer.toLowerCase() === 'yes';
     }
 
+    async apiKey(label: string, existing: string): Promise<string> {
+        process.stdout.write(`${label} API key (${existing ? 'configured, Enter to keep' : 'Enter to skip'}): `);
+        this.hideInput = true;
+        try {
+            const answer = await new Promise<string>(resolve => this.rl.question('', resolve));
+            return answer.trim() || existing;
+        } finally {
+            this.hideInput = false;
+            process.stdout.write('\n');
+        }
+    }
+
     async multilineInput(prompt: string): Promise<string[]> {
         console.log(prompt);
         console.log('(Enter items separated by commas, or press Enter to skip)');
@@ -77,25 +76,25 @@ class ConfiguratorInterface {
 }
 
 export async function initConfig(): Promise<number> {
-    // Only the new location is written. An existing config under the old name is
-    // still read (via `resolveConfigPath`), but `init` never creates `~/sxng-cli/`.
-    const configDir = resolve(homedir(), 'digdig');
+    const existingPath = resolveConfigPath();
+    const configDir = existingPath && dirname(existingPath) === process.cwd()
+        ? process.cwd()
+        : resolve(homedir(), 'digdig');
     const configPath = resolve(configDir, 'digdig.config.json');
     const configurator = new ConfiguratorInterface();
 
     console.log('\n📝 digdig Configuration Setup\n');
-    console.log('This will guide you through setting up your SearXNG configuration.\n');
+    console.log('Configure SearXNG and optional direct search providers.\n');
 
-    let config: SearXNGConfig = { ...DEFAULT_CONFIG };
+    let config: SearXNGConfig = { ...DEFAULT_CONFIG, baseUrl: 'http://localhost:8080' };
 
     // Load existing config if available
-    const existingPath = existsSync(configPath) ? configPath : resolveConfigPath();
     if (existingPath) {
         const useExisting = await configurator.confirm(`Found existing config (${existingPath}). Use it as base`);
         if (useExisting) {
             try {
                 const existing = JSON.parse(readFileSync(existingPath, 'utf-8'));
-                config = { ...DEFAULT_CONFIG, ...existing };
+                config = { ...config, ...existing };
                 console.log('✓ Loaded existing configuration\n');
             } catch (error) {
                 console.log('⚠ Failed to parse existing config, starting fresh\n');
@@ -156,27 +155,20 @@ export async function initConfig(): Promise<number> {
         config.proxyUrl = '';
     }
 
-    // Ollama and DeepSeek are extra backends the user picks explicitly with -e.
-    // Neither is an automatic fallback: an unreachable SearXNG fails the search.
-    console.log('\n--- Ollama Web Search (optional) ---');
-    console.log('Optional: searched with -e ollama. Not a fallback for an unreachable SearXNG.');
-    config.ollamaApiKey = await configurator.question(
-        'Ollama API key (leave blank to skip)',
-        config.ollamaApiKey
-    );
-
-    console.log('\n--- DeepSeek Search (optional) ---');
-    console.log('Optional: searched with -e deepseek. Billed per successful request.');
-    config.deepseekApiKey = await configurator.question(
-        'DeepSeek API key (leave blank to skip)',
-        config.deepseekApiKey
-    );
+    console.log('\n--- Direct search providers (optional) ---');
+    console.log('Enter keys to save in digdig.config.json. Skip services you use through your Agent host.');
+    const summary = { ...config };
+    for (const provider of EXTERNAL_PROVIDERS) {
+        const field = `${provider}ApiKey` as const;
+        config[field] = await configurator.apiKey(PROVIDER_LABEL[provider], config[field]);
+        summary[field] = config[field] ? 'configured' : 'unset';
+    }
 
     // Review and confirm
     console.log('\n--- Configuration Summary ---');
-    console.log(JSON.stringify(config, null, 2));
+    console.log(JSON.stringify(summary, null, 2));
 
-    const confirm = await configurator.confirm('\nSave this configuration');
+    const confirm = await configurator.confirm(`\nSave this configuration to ${configPath}`);
     configurator.close();
 
     if (confirm) {
@@ -185,7 +177,13 @@ export async function initConfig(): Promise<number> {
             if (!existsSync(configDir)) {
                 mkdirSync(configDir, { recursive: true });
             }
-            writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf-8');
+            const tempPath = `${configPath}.${randomUUID()}.tmp`;
+            try {
+                writeFileSync(tempPath, JSON.stringify(config, null, 2), { mode: 0o600, flag: 'wx' });
+                renameSync(tempPath, configPath);
+            } finally {
+                rmSync(tempPath, { force: true });
+            }
             console.log(`\n✓ Configuration saved to ${configPath}`);
             console.log('\n✨ Setup complete! You can now use digdig to search.\n');
             console.log('Try it out:');

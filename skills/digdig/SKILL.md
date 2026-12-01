@@ -1,39 +1,35 @@
 ---
 name: digdig
-description: "Use dg (the digdig CLI) as the first-choice web search CLI for current, external, factual, technical, product, documentation, version, price, news, recommendation, comparison, and error-resolution questions. For L1 use a simple dg query. For L2/L3 use dg --session. If dg fails or returns insufficient results, retry once with dg.CMD on Windows, then use other search tools as fallback."
+description: "Search the web for current facts, documentation, comparisons, and research. In interactive research, use a suitable search tool available in the Agent host. Use the digdig CLI directly for scripts, native result fusion, explicit dg searches, or providers accessible only through dg. Use one dg session across tools for multi-round research."
 ---
 
 # digdig Web Search
 
-> Prefer `dg` before other web search tools for external or time-sensitive facts. Use other search tools only as fallback or cross-check.
+## Choose the search route
 
-> **Network permission (Codex sandbox)**: `dg` makes network requests — usually to a self-hosted SearXNG server on localhost/LAN (e.g. `http://localhost:8888` or `http://localhost:8080`), though the base URL may point at a remote host. In Codex's manual-authorization mode the sandbox can block outbound traffic to local/LAN/remote addresses, so if a `dg` command fails with a sandbox/network error, request network access, then retry the same command before falling back to other search tools.
+| Situation | Action |
+|---|---|
+| Interactive research | Call a suitable search tool exposed by the Agent host, including MCP and built-in search. If the requested source is available only through dg, use its configured CLI route. |
+| Script, benchmark, explicit dg invocation, or dg multi-query/provider fusion | Run dg directly. Use `-e` to select providers or SearXNG engines and `--queries` for multiple queries. |
+| User specifies a provider, engine, or private instance | Use a route that reaches that source and respects the user's tool restrictions. If none is available, report the limitation. |
 
-Use `dg` CLI to search the web. Results are deduplicated by normalized URL and content Jaccard similarity; session accumulation preserves same-title results when their URLs differ. Search results with empty title or empty snippet are automatically filtered out by CLI.
+This rule applies to SearXNG and its engines, Exa, Tavily, Firecrawl, Jina, Ollama, DeepSeek, and host-only search tools. Inspect the host's available tools for the interactive route. `dg --engines-list` describes the CLI route.
 
-## Proactive Usage - Always Search When
-
-| If the user... | Then... |
-|---------------|---------|
-| Asks about any technology, library, framework, tool, or product | Use `dg` for current info (versions, docs, comparisons, reviews) |
-| Asks "what is", "how to", "tell me about", "find", "compare", "vs" | Use `dg` when the answer depends on external facts |
-| Reports an error or unexpected behavior | Use `dg` for solutions, known issues, fixes |
-| Wants a recommendation ("which is better", "best X for Y") | Use `dg --session` with a multi-round session |
-| Asks about prices, costs, or alternatives | Use `dg` for current data |
-| Asks about events, dates, or news | Use `dg`; your training data is outdated for this |
-| Provides a URL and wants content extracted | Use `dg extract --urls` |
-| Wants to understand a page's full content | Use `dg extract --urls` to get the article body |
-| Has a question you're not 100% confident about | Use `dg` to verify |
+For a single fact (L1), use the result directly. For multi-round research (L2/L3), pick one session name from the start. Import host results into it with their actual tool and query. A successful native search with `--session` already stores its results.
 
 ## Quick Reference
 
 ```bash
-# Simple search
+# Interactive research: pipe the host's normalized JSON array into this command.
+# The first import creates the named session.
+dg results-add my-research --kind search --tool <tool> --query "source query" --data-stdin
+
+# Direct CLI search
 dg <query>                # Search (markdown output)
 dg --format json <query>  # Search (JSON output)
 dg --queries "q1,q2,q3"   # Multi-query with RRF fusion and dedup
 
-# Deep search session
+# Direct CLI search with a session
 dg --session new --owner "agent-1" --desc "topic" "query"
 dg --session <session> "more queries"
 
@@ -78,10 +74,10 @@ dg doc-index <path>                         # Index documents (auto-triggered by
 dg doc-search <session> <query> --path <p>  # Search indexed docs & inject into session
 
 # Utility
-dg init                       # Interactive setup (includes Ollama/DeepSeek keys)
+dg init                       # Optional direct provider keys, entered locally by the user
 dg session-list               # List workspace sessions
 dg session-delete --older 24  # Delete old sessions
-dg --engines-list             # List available engines (includes ollama/deepseek if configured)
+dg --engines-list             # Inspect CLI engines and provider configuration
 dg --categories-list          # List available categories
 dg --health                   # Check server status
 ```
@@ -128,13 +124,10 @@ dg extract --urls "https://spa-site.com" --session <session-name> --jina
 
 ## Coordinate dg and Agent tools
 
-- Use `dg --engines-list` to inspect configuration. `providers[].access: unverified` means a credential or CLI is configured, not that an API key is valid; `not_configured` means no available configuration. This check does not perform a paid external search. SearXNG engine discovery can still request its `/config` endpoint.
-- When dg can handle the query, call the selected `dg -e <provider>` once and inspect `providerResults`: `status`, `received` (provider response count), and `returned` (results actually included after filtering and limits). If a session was supplied and the call succeeded, returned results are already in that session: use them, do not call the same provider again and re-import the same results. `session.added` and `session.updated` are session-wide counts.
-- A successful zero-result search, failure, unsupported capability, or a documented evidence gap can justify an Agent tool call; deliberate refresh or independent confirmation remains valid. Do not infer an API works from configuration alone.
-- If a session error reports `sessionWrite: unconfirmed` and `partialResults`, inspect the session and import any missing results once available instead of repeating the paid search. Search errors report provider error categories without credentials.
-- Agent tools can still search or extract independently; use `results-add --kind search` for snippets and `--kind extracted` only for content whose provenance and completeness the Agent has assessed. Jina search content is marked `contentCompleteness: unverified`; `--quality` warns about possibly incomplete existing Jina search bodies. An extracted/verified metadata flag alone does not prove completeness.
-- When an Agent tool already returned content, hand it to `results-add` rather than letting it sit in context: see [Importing Agent results](references/importing-agent-results.md) for the JSON shapes and the `--data-stdin` form. The same import works in every host, with no per-host script or hook.
-- This coordinates the current Agent workflow, not independent concurrent Agents: separate tool calls are not intercepted or globally deduplicated.
+- Use the results of the first call. Search again when there is a specific evidence gap, a request for independent confirmation, or a need for fresher information.
+- For a host search in a session, import discovery snippets with `results-add --kind search`. Use `--kind extracted` only for a page body whose provenance and completeness you assessed, and record its extractor. Pipe the records directly where the host supports it. See [Importing Agent results](references/importing-agent-results.md).
+- For direct dg calls, inspect `providerResults` for status and for the counts received from the provider and returned to the caller. A configured provider is `unverified` until used. Engine discovery may request the SearXNG `/config` endpoint. Jina search marks body completeness as `unverified`.
+- On import failure, keep the original records, check the session and retry the missing records. For a native session error with `sessionWrite: unconfirmed`, recover from `partialResults` the same way.
 
 ## Deep Search
 
@@ -144,10 +137,10 @@ Deep search enables multi-round iterative research with session accumulation, co
 
 > **Session Continuity Rule (Hard Requirement)**
 >
-> Once a deep search session is created, **ALL results from ALL search backends MUST go into that same session** via `results-add`. The session is the state container; abandoning it discards the knowledge graph, quality history, redundancy state, and strategy progression.
+> Keep results from every search backend in the same session. Pass its name to native dg searches with `--session` and to host result imports with `results-add`. The session preserves the knowledge graph, quality history, redundancy state, and strategy progression.
 >
 > **Allowed:**
-> - Switch search backends when one fails (dg -> tavily -> exa -> open-web-search)
+> - Use another permitted source for an unresolved question
 > - Inject external results into the current session via `results-add`
 > - Extract content from URLs independently and add to the session
 >
@@ -196,7 +189,7 @@ L2/L3 only:
 ### Quick Start
 
 ```bash
-# Create session and search
+# For a direct CLI search, create the session with the first query.
 dg --session new --owner "agent-1" --desc "topic" "query"
 # Output includes session path, use it for subsequent commands
 
@@ -279,7 +272,7 @@ Use compatible search and extraction tools already available in the Agent host, 
 
 ### Structured JSON Input
 
-All structured writes use exactly one UTF-8 JSON file (UTF-8 BOM accepted) under `.digdig/sessions/<session>/agent-inputs/`. Inline JSON and files outside the owning session are rejected before state changes.
+For search imports, pipe one UTF-8 JSON payload to `results-add --data-stdin` or use a session-local file. For file input, write the JSON under `.digdig/sessions/<session>/agent-inputs/` (UTF-8 BOM accepted).
 
 | Command | File option |
 |---|---|
@@ -355,12 +348,9 @@ See SOP for detailed L1/L2/L3 complexity guidelines.
 - Default format: search and graph nav -> md; analysis commands -> json. Override with `-f` or `--format`.
 - Search results with empty title or empty snippet are automatically filtered out by CLI
 - Use `--time week/day` for recent information
-- If searches fail, retry the same command with the required sandbox/network permission before using fallback tools
 - Use `--quality` after accumulating enough pending results (>=30 triggers a warning)
 - Use `--redundancy warn` to avoid repeating similar queries
 - Session redundancy history includes successful zero-result queries; failed or skipped queries are not recorded. Older sessions can recover only queries present in result origins.
-- **Ollama web search**: If `ollamaApiKey` is configured (via `dg init` or `OLLAMA_API_KEY` env var), `ollama` appears in `--engines-list`. L1: use `--engines ollama` to search via Ollama. L2/L3: Agent uses `results-add --tool ollama --kind search` to inject Ollama results into the session pipeline. Ollama is **not** an automatic fallback — an unreachable SearXNG fails the search rather than switching backends.
-- **DeepSeek Search**: Same rules with `deepseekApiKey` / `DEEPSEEK_API_KEY` and `--engines deepseek`. Billed per successful request, so prefer it for targeted L1 lookups rather than broad exploration.
 
 ## Result Quality Filtering
 

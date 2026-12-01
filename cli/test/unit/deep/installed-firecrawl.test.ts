@@ -8,7 +8,9 @@ afterEach(() => vi.unstubAllEnvs());
 describe('installed Firecrawl CLI', () => {
     it('detects local authentication without issuing a search', async () => {
         execute.mockResolvedValueOnce({ stdout: 'Status: ✓ Authenticated\nAPI Key: fake...fake' }).mockResolvedValueOnce({ stdout: 'Status: Not authenticated' });
+        vi.stubEnv('FIRECRAWL_API_KEY', 'inherited-test-key');
         expect(await installedFirecrawlStatus()).toBe('authenticated');
+        expect(execute.mock.calls[0][2].env).not.toHaveProperty('FIRECRAWL_API_KEY');
         expect(await installedFirecrawlStatus()).toBe('unavailable');
         expect(execute).toHaveBeenCalledWith('firecrawl', ['view-config'], expect.any(Object));
     });

@@ -9,13 +9,16 @@ import { bodyVersionId } from '../../src/deep/session-db.js';
 import { runSourceRelations } from '../../src/commands/source-relations.js';
 import { runEvidenceVerify } from '../../src/commands/evidence.js';
 import { runPolicyAggregate } from '../../src/commands/review.js';
+import { loadSessionMeta, runSessionDelete } from '../../src/commands/session.js';
 import { loadReviews, loadReviewHistory } from '../../src/claims/store.js';
 
 describe('source relationship records', () => {
+  let root: string;
   let dir: string;
   let ids: Array<{ resultId: string; snapshotId: string }>;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'dg-source-rel-'));
+    root = mkdtempSync(join(tmpdir(), 'dg-source-rel-'));
+    dir = join(root, 'session');
     initSessionDir(dir);
     appendSessionResults(dir, ['a', 'b', 'c'].map(name => ({ url: `https://example.com/${name}`, title: name, contentType: 'extracted' as const, content: `body ${name}`, extractor: 'test', extractedAt: 1, origins: [] })));
     const results = loadSessionResults(dir);
@@ -25,13 +28,30 @@ describe('source relationship records', () => {
     saveEvidences(dir, ids.map((item, i) => ({ id: `e${i}`, claimId: 'c1', ...item, quote: 'body', charStart: 0, charEnd: 4, contentHash: createHash('sha256').update('body').digest('hex'), extractedAt: 1 })));
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
-  afterEach(() => { vi.restoreAllMocks(); rmSync(dir, { recursive: true, force: true }); });
+  afterEach(() => { vi.restoreAllMocks(); rmSync(root, { recursive: true, force: true }); });
 
   function input(data: object): string {
     const file = join(dir, 'agent-inputs', 'source-relation.json');
     writeFileSync(file, JSON.stringify(data));
     return file;
   }
+
+  it('retains a newly reviewed old session and does not renew it on an empty aggregation', async () => {
+    const evidenceFile = input({ resultId: ids[0].resultId, quote: 'body', charStart: 0, charEnd: 4 });
+    expect(await runEvidenceVerify(dir, { claimId: 'c1', evidenceFile, stance: 'support', reason: 'verified' })).toBe(0);
+    const hour = 3_600_000;
+    const reviewedAt = Date.now() + 48 * hour;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(reviewedAt);
+    expect(await runPolicyAggregate(dir, {})).toBe(0);
+    expect(loadReviews(dir)).toHaveLength(1);
+    expect(loadSessionMeta(dir)?.updatedAt).toBe(reviewedAt);
+
+    clock.mockReturnValue(reviewedAt + hour);
+    expect(await runPolicyAggregate(dir, {})).toBe(0);
+    expect(loadSessionMeta(dir)?.updatedAt).toBe(reviewedAt);
+    expect(await runSessionDelete([], '24', root)).toBe(0);
+    expect(loadReviews(dir)).toHaveLength(1);
+  });
 
   it('records judgments, rejects contradictory transitive claims, and preserves revoked history', async () => {
     expect(await runSourceRelations(dir, { claimId: 'c1', dataFile: input({ action: 'record', left: ids[0], right: ids[1], relation: ['same'], reason: 'invalid type' }) })).toBe(1);

@@ -7,6 +7,7 @@
  * answered from the log. These tests pin one `start` and one terminal record
  * per attempt that actually happened.
  */
+import { config } from '../../../src/config.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'fs/promises';
 import { join, resolve } from 'path';
@@ -32,7 +33,7 @@ beforeAll(async () => {
     log = join(home, 'digdig', 'logs', 'feedback.jsonl');
 });
 beforeEach(async () => {
-    delete process.env.DIGDIG_LOG;
+    config.feedbackLogging = false;
     externalExtract.mockReset();
     // Tests share one log file; start each from empty so a count means this
     // test's records, not the previous one's. The writer releases its lock
@@ -71,7 +72,7 @@ function stubShortFetch(): void {
 
 describe('external fallback chain logging', () => {
     it('records a failed provider and keeps the failure facts bounded', async () => {
-        process.env.DIGDIG_LOG = '1';
+        config.feedbackLogging = true;
         stubShortFetch();
         externalExtract.mockResolvedValue('network or timeout error');
         try {
@@ -86,7 +87,7 @@ describe('external fallback chain logging', () => {
     });
 
     it('records a provider that succeeded', async () => {
-        process.env.DIGDIG_LOG = '1';
+        config.feedbackLogging = true;
         stubShortFetch();
         const body = 'E'.repeat(200);
         externalExtract.mockResolvedValue({ title: '', content: body, excerpt: body.slice(0, 200), url: 'https://example.com/b', length: body.length, extractedAt: Date.now(), method: 'exa' });
@@ -102,7 +103,7 @@ describe('external fallback chain logging', () => {
     });
 
     it('does not record providers that were never attempted', async () => {
-        process.env.DIGDIG_LOG = '1';
+        config.feedbackLogging = true;
         stubShortFetch();
         externalExtract.mockResolvedValue('empty or invalid response');
         try {

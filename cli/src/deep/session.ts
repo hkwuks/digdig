@@ -328,7 +328,7 @@ function readResultsFile(sessionDir: string): SessionResultsFile | undefined {
     }
 }
 
-function touchMeta(sessionDir: string): void {
+export function touchSessionMeta(sessionDir: string): void {
     const existing = loadSessionMeta(sessionDir);
     if (!existing) return;
     withSessionWrite(sessionDir, db => db.prepare("INSERT INTO session_meta (key, data) VALUES ('meta', ?) ON CONFLICT(key) DO UPDATE SET data=excluded.data")
@@ -526,7 +526,7 @@ export function appendSessionResults(
         const all = [...byKey.values()];
         writeResults(sessionDir, all, round);
         repairInvalidDependents(sessionDir, all);
-        touchMeta(sessionDir);
+        touchSessionMeta(sessionDir);
         return { added, updated, total: all.length, round, approvedResults };
     });
 }
@@ -707,7 +707,7 @@ export function approveResults(sessionDir: string, selections: ApprovalSelection
             }
         }
         writeResults(sessionDir, results, state?.data.rounds ?? 0);
-        touchMeta(sessionDir);
+        touchSessionMeta(sessionDir);
         return { approved: approvedResults.length, total: results.length, approvedResults };
     });
 }
@@ -748,7 +748,7 @@ export function setSkipped(sessionDir: string, selections: ApprovalSelection[], 
         }
         writeResults(sessionDir, results, state?.data.rounds ?? 0);
         repairInvalidDependents(sessionDir, results);
-        touchMeta(sessionDir);
+        touchSessionMeta(sessionDir);
         return { changed, results: selected };
     });
 }
@@ -797,7 +797,7 @@ export function recordExtractionOutcome(
         }
         writeResults(sessionDir, results, state?.data.rounds ?? 0);
         repairInvalidDependents(sessionDir, results);
-        touchMeta(sessionDir);
+        touchSessionMeta(sessionDir);
         return { updated, failed, total: results.length };
     });
 }
@@ -846,7 +846,7 @@ export function listPendingGraph(sessionDir: string): { nodes: object[]; edges: 
 function writeSessionGraph(sessionDir: string, graph: DirectedGraph<GraphNodeAttrs, GraphEdgeAttrs>): void {
     const value = { status: 'ok', data: { graph: serializeGraph(graph), stats: graphStats(graph) } };
     withSessionWrite(sessionDir, db => db.prepare('INSERT INTO graph_snapshot (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(JSON.stringify(value)));
-    touchMeta(sessionDir);
+    touchSessionMeta(sessionDir);
 }
 
 function buildApprovedStructuralEdges(graph: DirectedGraph<GraphNodeAttrs, GraphEdgeAttrs>, approved: SessionResult[]): void {

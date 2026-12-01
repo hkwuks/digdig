@@ -15,8 +15,14 @@ import { runCli } from './runCli.js';
 import { SearXNGService } from './service.js';
 import { SessionStateError } from './deep/session-lock.js';
 import { createErrorEnvelope } from './protocol.js';
+import { basename } from 'path';
+import { configPath } from './config.js';
+import { deprecate } from './legacy.js';
 
 export async function main(): Promise<void> {
+    if (configPath && basename(configPath) === 'sxng.config.json') {
+        deprecate('config', 'sxng.config.json is deprecated. Save your settings as digdig.config.json.');
+    }
     const args = process.argv.slice(2);
     const service = new SearXNGService();
 

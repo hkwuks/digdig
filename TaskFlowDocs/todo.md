@@ -1096,3 +1096,31 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 忽略 Python 编译产物：.gitignore 加入 __pycache__/，并处理 D11 遗留项与 source-migration 并发 flaky
 - Task: `TaskFlowDocs/achieved/2026-11-21-pycache-d11/`
 - Next action: None — completed and archived.
+
+## 修复管道审批、Exa 搜索和会话审核时间戳
+
+- ID: TF-20261201-22efe8
+- Status: done
+- Priority: normal
+- Owner: Unknown
+- Source: user-request
+- Kind: defect
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 修复 0.1.2 审查确认的管道审批、Exa 搜索发现和审核时间戳三项缺陷
+- Task: Not promoted.
+- Next action: 已在本地修复并验证三项问题。隔离副本 894 项测试通过。模型调用 Exa MCP 的两条真实摘录已成功导入临时会话。
+
+## 统一搜索工具的调用和结果导入规则
+
+- ID: TF-20261201-988b58
+- Status: done
+- Priority: normal
+- Owner: Unknown
+- Source: user-request
+- Kind: capability
+- Added: 2026-12-01
+- Updated: 2026-12-01
+- Goal: 统一所有搜索工具的调用规则：交互研究复用宿主工具，自动化与融合可由 dg 直连，研究结果归入同一会话
+- Task: Not promoted.
+- Next action: 统一宿主搜索优先与 CLI 直连的选择规则。Exa MCP 与宿主内置搜索的真实结果已导入同一会话并核对来源和查询。构建、类型检查、895 项测试通过。

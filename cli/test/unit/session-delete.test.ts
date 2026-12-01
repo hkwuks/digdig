@@ -3,6 +3,7 @@ import { rmSync } from 'fs';
 import { runSessionDelete } from '../../src/commands/session.js';
 
 vi.mock('fs', () => ({
+    existsSync: vi.fn(() => false),
     readFileSync: vi.fn(() => JSON.stringify({ updatedAt: Date.now() - 7200000 })),
     readdirSync: vi.fn(() => [{ name: 'old', isDirectory: () => true }]),
     statSync: vi.fn(() => ({ isDirectory: () => true })),

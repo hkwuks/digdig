@@ -17,7 +17,7 @@ import { SearXNGService, SearchOptions, SearchResult, SearchResponse, assertSear
 import { SessionStateError } from './deep/session-lock.js';
 import { createSuccessEnvelope, createErrorEnvelope } from './protocol.js';
 import { SearchError } from './errors.js';
-import { config } from './config.js';
+import { config, EXTERNAL_PROVIDERS, type ExternalProvider } from './config.js';
 import { OllamaService, MAX_RESULTS as OLLAMA_MAX_RESULTS } from './ollama-service.js';
 import { DeepSeekService, MAX_RESULTS as DEEPSEEK_MAX_RESULTS } from './deepseek-service.js';
 import { initConfig } from './init.js';
@@ -322,33 +322,29 @@ function formatSessionReportAsMarkdown(data: any): string {
  * Search providers reachable through `--engines` magic words. Each is selected
  * by placing its name in the engine list; every other name goes to SearXNG.
  */
-const EXTERNAL_PROVIDERS = ['ollama', 'deepseek', 'exa', 'tavily', 'firecrawl', 'jina'] as const;
-type ExternalProvider = typeof EXTERNAL_PROVIDERS[number];
-
 const PROVIDER_IMPLS: Record<ExternalProvider, {
-    configured: () => boolean;
     /** Hard ceiling the provider's API enforces on result count. */
     maxResults: number;
     search: (query: string, limit: number) => Promise<SearchResponse>;
 }> = {
     ollama: {
-        configured: () => Boolean(config.ollamaApiKey),
         maxResults: OLLAMA_MAX_RESULTS,
         search: (query, limit) => new OllamaService({ apiKey: config.ollamaApiKey }).search({ query, limit }),
     },
     deepseek: {
-        configured: () => Boolean(config.deepseekApiKey),
         maxResults: DEEPSEEK_MAX_RESULTS,
         search: (query, limit) => new DeepSeekService({ apiKey: config.deepseekApiKey }).search({ query, limit }),
     },
-    exa: { configured: () => Boolean(process.env.EXA_API_KEY), maxResults: 100, search: (query, limit) => externalSearch('exa', process.env.EXA_API_KEY!, query, limit) },
-    tavily: { configured: () => Boolean(process.env.TAVILY_API_KEY), maxResults: 20, search: (query, limit) => externalSearch('tavily', process.env.TAVILY_API_KEY!, query, limit) },
-    firecrawl: { configured: () => Boolean(process.env.FIRECRAWL_API_KEY), maxResults: 100, search: (query, limit) => externalSearch('firecrawl', process.env.FIRECRAWL_API_KEY!, query, limit) },
-    jina: { configured: () => Boolean(process.env.JINA_API_KEY), maxResults: 5, search: (query, limit) => externalSearch('jina', process.env.JINA_API_KEY!, query, limit) },
+    exa: { maxResults: 100, search: (query, limit) => externalSearch('exa', config.exaApiKey, query, limit) },
+    tavily: { maxResults: 20, search: (query, limit) => externalSearch('tavily', config.tavilyApiKey, query, limit) },
+    firecrawl: { maxResults: 100, search: (query, limit) => externalSearch('firecrawl', config.firecrawlApiKey, query, limit) },
+    jina: { maxResults: 5, search: (query, limit) => externalSearch('jina', config.jinaApiKey, query, limit) },
 };
 
+const hostSearchHint = 'If your Agent host offers the requested source, call its search tool. To save those results, pipe them to dg results-add <session> --kind search --tool <tool> --query "<query>" --data-stdin.';
+
 async function configuredExternalProviders() {
-    const providers = EXTERNAL_PROVIDERS.filter(p => PROVIDER_IMPLS[p].configured());
+    const providers = EXTERNAL_PROVIDERS.filter(p => config[`${p}ApiKey`]);
     const tavilyCli = await installedTavilyStatus();
     const firecrawlCli = await installedFirecrawlStatus();
     if (!providers.includes('firecrawl') && firecrawlCli === 'authenticated') providers.push('firecrawl');
@@ -404,10 +400,11 @@ interface ProviderSearchPlan {
 
 function planProviderSearch(engines: string[], tavilyCli = false, firecrawlCli = false): ProviderSearchPlan {
     const selected = EXTERNAL_PROVIDERS.filter(p => engines.includes(p));
+    const usable = selected.filter(p => config[`${p}ApiKey`] || (p === 'tavily' && tavilyCli) || (p === 'firecrawl' && firecrawlCli));
     return {
         tavilyCli, firecrawlCli,
-        usable: selected.filter(p => PROVIDER_IMPLS[p].configured() || ((p === 'tavily' && tavilyCli) || (p === 'firecrawl' && firecrawlCli))),
-        unconfigured: selected.filter(p => !PROVIDER_IMPLS[p].configured() && !((p === 'tavily' && tavilyCli) || (p === 'firecrawl' && firecrawlCli))),
+        usable,
+        unconfigured: selected.filter(p => !usable.includes(p)),
         sxngEngines: engines.filter(e => !EXTERNAL_PROVIDERS.includes(e as ExternalProvider)),
     };
 }
@@ -535,7 +532,7 @@ async function runSearchInner(
     }
 
     const tavilyStatus = engines.includes('tavily') ? await installedTavilyStatus() : 'not_installed';
-    const tavilyCli = tavilyStatus === 'authenticated' || (tavilyStatus === 'keyless' && !process.env.TAVILY_API_KEY);
+    const tavilyCli = tavilyStatus === 'authenticated' || (tavilyStatus === 'keyless' && !config.tavilyApiKey);
     const firecrawlCli = engines.includes('firecrawl') && await installedFirecrawlStatus() === 'authenticated';
 
     // A selected provider without its API key cannot run. Failing loudly beats
@@ -544,13 +541,16 @@ async function runSearchInner(
         const unconfigured = planProviderSearch(engines, tavilyCli, firecrawlCli).unconfigured;
         if (unconfigured.length > 0) {
             feedbackLog('validation', 'error', { error: 'PROVIDER_NOT_CONFIGURED' });
+            const directHints = unconfigured.map(provider => {
+                const keyHint = `Run dg init or set "${provider}ApiKey" in digdig.config.json.`;
+                if (provider === 'tavily') return `${keyHint} The tvly CLI is also supported.`;
+                if (provider === 'firecrawl') return `${keyHint} An authenticated official firecrawl CLI is also supported.`;
+                return keyHint;
+            });
             const envelope = createErrorEnvelope(
                 'PROVIDER_NOT_CONFIGURED',
-                `Provider selected but no API key configured: ${unconfigured.join(', ')}`,
-                { hint: unconfigured.map(p => p === 'ollama'
-                    ? 'Set OLLAMA_API_KEY or add "ollamaApiKey" to digdig.config.json'
-                    : p === 'deepseek' ? 'Set DEEPSEEK_API_KEY or add "deepseekApiKey" to digdig.config.json'
-                    : `Set ${p.toUpperCase()}_API_KEY`).join('; ') }
+                `Search provider unavailable to the dg CLI: ${unconfigured.join(', ')}`,
+                { hint: [...directHints, hostSearchHint].join(' ') }
             );
             console.log(JSON.stringify(envelope, null, 2));
             return 1;
@@ -824,7 +824,7 @@ async function runSearchInner(
         if (error instanceof SearchError) {
             const envelope = createErrorEnvelope(error.code, error.message, {
                 retryable: error.retryable,
-                hint: error.hint,
+                hint: error.code === 'CONFIG_MISSING' ? `${error.hint} ${hostSearchHint}` : error.hint,
                 details: { provider: error.provider, ...(error.status === undefined ? {} : { status: error.status }), ...(attempts.length ? { providerResults: summarizeAttempts(attempts, new Set()) } : {}) },
             });
             console.log(JSON.stringify(envelope, null, 2));
@@ -861,7 +861,7 @@ function parseLimit(value: string): number {
 function reportEmptySession(count: number): boolean {
     if (count) return false;
     console.log(JSON.stringify(createErrorEnvelope('EMPTY_SESSION', 'This session has no stored results to report on', {
-        retryable: false, hint: 'Run a search with --session before reporting on this session',
+        retryable: false, hint: 'Add host search results with dg results-add or run a dg search with --session before reporting on this session',
     }), null, 2));
     process.exitCode = 1;
     return true;
@@ -896,7 +896,7 @@ export function createProgram(argv: string[] = []): Command {
         .option('--skip-stdin', 'Read the skip array from stdin')
         .option('--unskip-stdin', 'Read the restore array from stdin')
         .option('--health', 'Check the SearXNG backend health (Ollama/DeepSeek have no health endpoint)')
-        .option('--engines-list', 'List available search engines')
+        .option('--engines-list', 'List CLI search engines and provider configuration')
         .option('--categories-list', 'List available categories')
         .allowUnknownOption(false);
 
@@ -923,12 +923,12 @@ export function createProgram(argv: string[] = []): Command {
                 obscuraPath: opts.obscuraPath,
                 obscuraDumpFormat: opts.obscuraDump === 'markdown' ? 'markdown' : 'html',
                 jina: opts.jina ?? false,
-                jinaApiKey: process.env.JINA_API_KEY,
+                jinaApiKey: config.jinaApiKey,
                 useInstalledTavily: true,
                 useInstalledFirecrawl: true,
                 externalKeys: {
-                    exa: process.env.EXA_API_KEY, tavily: process.env.TAVILY_API_KEY,
-                    firecrawl: process.env.FIRECRAWL_API_KEY,
+                    exa: config.exaApiKey, tavily: config.tavilyApiKey,
+                    firecrawl: config.firecrawlApiKey,
                     ollama: config.ollamaApiKey,
                     deepseek: config.deepseekApiKey,
                 },
@@ -1483,7 +1483,9 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
             }
             const sessionDir = resolveSessionPath(opts.session);
             const sessionResults = loadSessionResults(sessionDir);
-            if (!opts.skipFile && !opts.unskipFile && !opts.approveFile && reportEmptySession(sessionResults.length)) return;
+            const approving = Boolean(opts.approveFile || opts.approveStdin);
+            const changingSkip = Boolean(opts.skipFile || opts.skipStdin || opts.unskipFile || opts.unskipStdin);
+            if (!approving && !changingSkip && reportEmptySession(sessionResults.length)) return;
             const sessionGraph = loadSessionGraph(sessionDir);
 
             const readSelections = (option: string, file: string | undefined, stdin?: boolean): Array<{ id: string; revision: number }> | undefined => {
@@ -1513,7 +1515,7 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
                 return true;
             };
 
-            if (opts.skipFile || opts.unskipFile || opts.skipStdin || opts.unskipStdin) {
+            if (changingSkip) {
                 if ((opts.skipFile || opts.skipStdin) && (opts.unskipFile || opts.unskipStdin)) {
                     console.log(JSON.stringify(createErrorEnvelope('MULTIPLE_SKIP_ACTIONS', 'Use only one of --skip-file, --skip-stdin, --unskip-file or --unskip-stdin'), null, 2));
                     process.exitCode = 1;
@@ -1531,7 +1533,7 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
 
             // Approval is allowed only after reporting what is waiting and how
             // much of it carries a body.
-            if (opts.approveFile) {
+            if (approving) {
                 const selections = readSelections('--approve-file', opts.approveFile, opts.approveStdin);
                 if (!selections) {
                     process.exitCode = 1;

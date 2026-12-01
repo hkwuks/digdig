@@ -60,21 +60,7 @@ export const SEARCH_PROVIDERS = ['searxng', 'deepseek', 'ollama', 'exa', 'tavily
 
 export type SearchProvider = typeof SEARCH_PROVIDERS[number];
 
-const KEY_VARIABLE: Record<SearchProvider, string | null> = {
-    searxng: null,
-    deepseek: 'DEEPSEEK_API_KEY',
-    ollama: 'OLLAMA_API_KEY',
-    exa: 'EXA_API_KEY', tavily: 'TAVILY_API_KEY', firecrawl: 'FIRECRAWL_API_KEY', jina: 'JINA_API_KEY',
-};
-
-const CONFIG_KEY: Record<SearchProvider, string | null> = {
-    searxng: null,
-    deepseek: 'deepseekApiKey',
-    ollama: 'ollamaApiKey',
-    exa: null, tavily: null, firecrawl: null, jina: null,
-};
-
-const LABEL: Record<SearchProvider, string> = {
+export const PROVIDER_LABEL: Record<SearchProvider, string> = {
     searxng: 'SearXNG',
     deepseek: 'DeepSeek',
     ollama: 'Ollama',
@@ -115,18 +101,16 @@ export class SearchError extends Error {
      * this type, a DeepSeek 401 told the caller to check SearXNG.
      */
     get hint(): string {
-        const label = LABEL[this.provider];
+        const label = PROVIDER_LABEL[this.provider];
 
         switch (this.code) {
             case 'CONFIG_MISSING':
-                return 'Set a valid HTTP(S) baseUrl in digdig.config.json or DIGDIG_BASE_URL.';
+                return 'Set a valid HTTP(S) baseUrl in digdig.config.json.';
             case 'AUTH_FAILED': {
-                const variable = KEY_VARIABLE[this.provider];
-                if (!variable) {
+                if (this.provider === 'searxng') {
                     return `${label} rejected the request as unauthorised. Check the server's access policy or any reverse proxy in front of it.`;
                 }
-                const configKey = CONFIG_KEY[this.provider];
-                return `${label} rejected the API key. Set ${variable}${configKey ? ` or update "${configKey}" in digdig.config.json` : ""}. Retrying will not help.`;
+                return `${label} rejected the API key. Check "${this.provider}ApiKey" in digdig.config.json. Retrying will not help.`;
             }
             case 'RATE_LIMITED':
                 return `${label} is rate limiting this client. Wait, then retry; lowering --limit may also help.`;

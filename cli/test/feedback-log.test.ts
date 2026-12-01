@@ -1,3 +1,4 @@
+import { config } from '../src/config.js';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'fs/promises';
 import { join, resolve } from 'path';
@@ -20,14 +21,14 @@ beforeAll(async () => {
     dir = join(paths.home, 'digdig', 'logs');
     log = join(dir, 'feedback.jsonl');
 });
-afterEach(() => { delete process.env.DIGDIG_LOG; });
+afterEach(() => { config.feedbackLogging = false; });
 afterAll(async () => { await rm(paths.home, { recursive: true, force: true }); });
 
 test('is disabled by default and filters all non-allowlisted data', async () => {
     feedbackLog('search', 'start');
     await new Promise(resolve => setTimeout(resolve, 40));
     await expect(stat(dir)).rejects.toThrow();
-    process.env.DIGDIG_LOG = '1';
+    config.feedbackLogging = true;
     feedbackLog('provider', 'ok', { provider: 'searxng', count: 3, query: 'private search', url: 'https://secret.example', token: 'secret-token' } as never);
     await waitFor(async () => (await readFile(log, 'utf8').catch(() => '')).includes('provider'));
     const content = await readFile(log, 'utf8');
@@ -40,7 +41,7 @@ test('rotates at the limit and logging failure does not throw', async () => {
     await mkdir(dir, { recursive: true });
     await writeFile(log, Buffer.alloc(10 * 1024 * 1024, 120));
     for (let n = 1; n <= 4; n++) await writeFile(`${log}.${n}`, String(n));
-    process.env.DIGDIG_LOG = '1';
+    config.feedbackLogging = true;
     feedbackLog('fusion', 'ok', { count: 1 });
     await waitFor(async () => (await stat(`${log}.1`).catch(() => null)) !== null && (await readFile(log, 'utf8').catch(() => '')).includes('fusion'));
     expect((await stat(`${log}.1`)).size).toBe(10 * 1024 * 1024);
@@ -55,8 +56,7 @@ test('rotates at the limit and logging failure does not throw', async () => {
 test('search and extraction record phases without storing inputs', async () => {
     await rm(join(dir, '.feedback.lock'), { force: true });
     await writeFile(log, '');
-    process.env.DIGDIG_LOG = '1';
-    const { config } = await import('../src/config.js');
+    config.feedbackLogging = true;
     const { runCli } = await import('../src/runCli.js');
     const { runExtract } = await import('../src/commands/extract.js');
     const oldBase = config.baseUrl;
@@ -80,8 +80,7 @@ test('search and extraction record phases without storing inputs', async () => {
 test('records provider failures without exposing exception messages', async () => {
     await waitFor(async () => !(await stat(join(dir, '.feedback.lock')).catch(() => null)));
     await writeFile(log, '');
-    process.env.DIGDIG_LOG = '1';
-    const { config } = await import('../src/config.js');
+    config.feedbackLogging = true;
     const { runCli } = await import('../src/runCli.js');
     const oldBase = config.baseUrl;
     config.baseUrl = 'https://endpoint.example';

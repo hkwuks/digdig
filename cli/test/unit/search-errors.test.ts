@@ -63,11 +63,11 @@ describe('SearchError.retryable', () => {
 describe('SearchError.hint names the provider that actually failed', () => {
     it('points an auth failure at that provider key, not at SearXNG', () => {
         const deepseek = searchErrorFromStatus('deepseek', 401, 'x').hint;
-        expect(deepseek).toContain('DEEPSEEK_API_KEY');
+        expect(deepseek).toContain('deepseekApiKey');
         expect(deepseek).not.toContain('SearXNG');
 
         const ollama = searchErrorFromStatus('ollama', 403, 'x').hint;
-        expect(ollama).toContain('OLLAMA_API_KEY');
+        expect(ollama).toContain('ollamaApiKey');
         expect(ollama).not.toContain('SearXNG');
     });
 

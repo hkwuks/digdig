@@ -9,6 +9,12 @@
   "timeout": 25000,
   "ollamaApiKey": "",
   "deepseekApiKey": "",
+  "exaApiKey": "",
+  "tavilyApiKey": "",
+  "firecrawlApiKey": "",
+  "jinaApiKey": "",
+  "feedbackLogging": false,
+  "suppressDeprecationWarnings": false,
   "redundancyThreshold": 0.7,
   "redundancyBigramThreshold": 0.5
 }

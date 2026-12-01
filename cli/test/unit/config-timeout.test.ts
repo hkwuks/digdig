@@ -50,12 +50,13 @@ describe('digdig request timeout default', () => {
         rmSync(dir, { recursive: true, force: true });
     });
 
-    it('keeps an explicit values below the default instead of raising it', async () => {
+    it('uses an explicit file value below the default despite conflicting environment values', async () => {
         const { dir, home, cwd } = await freshConfig();
         process.cwd = () => cwd;
         process.env.HOME = home;
         process.env.USERPROFILE = home;
-        process.env.DIGDIG_TIMEOUT = '3000';
+        writeFileSync(join(cwd, 'digdig.config.json'), JSON.stringify({ timeout: 3000 }));
+        process.env.DIGDIG_TIMEOUT = '111';
         const { config } = await import('../../src/config.js');
         expect(config.timeout).toBe(3000);
         rmSync(dir, { recursive: true, force: true });
@@ -68,9 +69,8 @@ describe('digdig request timeout default', () => {
         process.env.USERPROFILE = home;
         const { config } = await import('../../src/config.js');
         const initSource = readFileSync(new URL('../../src/init.ts', import.meta.url), 'utf8');
-        const match = initSource.match(/timeout:\s*(\d+),/);
-        expect(match).not.toBeNull();
-        expect(Number(match![1])).toBe(config.timeout);
+        expect(initSource).toContain('...DEFAULT_CONFIG');
+        expect(config.timeout).toBe(25000);
         rmSync(dir, { recursive: true, force: true });
     });
 
@@ -93,10 +93,10 @@ describe('documented timeout default', () => {
     const repo = new URL('../../../', import.meta.url);
 
     it.each([
-        ['README.md', /`DIGDIG_TIMEOUT` \| Request timeout in ms \| `(\d+)`/],
-        ['README.zh-CN.md', /`DIGDIG_TIMEOUT` \| 请求超时时间（毫秒） \| `(\d+)`/],
-        ['cli/README.md', /`DIGDIG_TIMEOUT` \| Request timeout in ms \| `(\d+)`/],
-    ])('%s publishes 25000 in its env table', (file, pattern) => {
+        ['README.md', /`timeout` \| Request timeout in ms \| `(\d+)`/],
+        ['README.zh-CN.md', /`timeout` \| 请求超时时间（毫秒） \| `(\d+)`/],
+        ['cli/README.md', /`timeout` \| Request timeout in ms \| `(\d+)`/],
+    ])('%s publishes 25000 in its configuration field table', (file, pattern) => {
         const source = readFileSync(new URL(file, repo), 'utf8');
         const match = source.match(pattern);
         expect(match).not.toBeNull();
