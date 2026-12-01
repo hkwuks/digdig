@@ -1483,7 +1483,9 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
             }
             const sessionDir = resolveSessionPath(opts.session);
             const sessionResults = loadSessionResults(sessionDir);
-            if (!opts.skipFile && !opts.unskipFile && !opts.approveFile && reportEmptySession(sessionResults.length)) return;
+            const approving = Boolean(opts.approveFile || opts.approveStdin);
+            const changingSkip = Boolean(opts.skipFile || opts.skipStdin || opts.unskipFile || opts.unskipStdin);
+            if (!approving && !changingSkip && reportEmptySession(sessionResults.length)) return;
             const sessionGraph = loadSessionGraph(sessionDir);
 
             const readSelections = (option: string, file: string | undefined, stdin?: boolean): Array<{ id: string; revision: number }> | undefined => {
@@ -1513,7 +1515,7 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
                 return true;
             };
 
-            if (opts.skipFile || opts.unskipFile || opts.skipStdin || opts.unskipStdin) {
+            if (changingSkip) {
                 if ((opts.skipFile || opts.skipStdin) && (opts.unskipFile || opts.unskipStdin)) {
                     console.log(JSON.stringify(createErrorEnvelope('MULTIPLE_SKIP_ACTIONS', 'Use only one of --skip-file, --skip-stdin, --unskip-file or --unskip-stdin'), null, 2));
                     process.exitCode = 1;
@@ -1531,7 +1533,7 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
 
             // Approval is allowed only after reporting what is waiting and how
             // much of it carries a body.
-            if (opts.approveFile) {
+            if (approving) {
                 const selections = readSelections('--approve-file', opts.approveFile, opts.approveStdin);
                 if (!selections) {
                     process.exitCode = 1;

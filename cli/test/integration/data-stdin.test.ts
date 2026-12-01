@@ -62,8 +62,15 @@ describe('results-add --data-stdin', () => {
         expect(envelope.data).toMatchObject({ added: 1, pendingApproval: 1 });
 
         // The record is in the session, not merely reported as imported.
-        const quality = JSON.parse((await run(cli, ['--session', session, '--quality', '--format', 'json'])).stdout);
+        const qualityArgs = ['--session', session, '--quality', '--format', 'json'];
+        const quality = JSON.parse((await run(cli, qualityArgs)).stdout);
         expect(JSON.stringify(quality)).toContain('https://example.com/pipe');
+
+        const { id, revision } = quality.data.pending[0];
+        const approval = await run(cli, [...qualityArgs, '--approve-stdin'], JSON.stringify([{ id, revision }]));
+        expect(approval.code).toBe(0);
+        expect(JSON.parse(approval.stdout).data).toMatchObject({ approved: 1 });
+        expect(JSON.parse((await run(cli, qualityArgs)).stdout).data.pending).toHaveLength(0);
     }, 60_000);
 
     it('fails before touching the session when stdin is empty', async () => {
