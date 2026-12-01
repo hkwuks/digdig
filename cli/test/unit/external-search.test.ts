@@ -3,7 +3,7 @@ import { externalSearch } from '../../src/external-search.js';
 
 describe('external search providers', () => {
     it.each([
-        ['exa', { results: [{ title: 'Title', url: 'https://example.com', text: 'body' }] }, 'https://api.exa.ai/search', ''],
+        ['exa', { results: [{ title: 'Title', url: 'https://example.com', highlights: ['matched passage'] }] }, 'https://api.exa.ai/search', 'matched passage'],
         ['tavily', { results: [{ title: 'Title', url: 'https://example.com', content: 'snippet' }] }, 'https://api.tavily.com/search', 'snippet'],
         ['firecrawl', { success: true, data: { web: [{ title: 'Title', url: 'https://example.com', description: 'snippet' }] } }, 'https://api.firecrawl.dev/v2/search', 'snippet'],
     ] as const)('%s maps search results and does not invent a full body', async (provider, payload, endpoint, snippet) => {
@@ -13,6 +13,7 @@ describe('external search providers', () => {
             const result = await externalSearch(provider, 'test-key', 'query', 10);
             expect(fetchMock.mock.calls[0][0]).toBe(endpoint);
             expect(result.results[0]).toMatchObject({ engine: provider, content: snippet, url: 'https://example.com' });
+            expect(result.results[0].contentType).not.toBe('extracted');
         } finally { vi.unstubAllGlobals(); }
     });
 

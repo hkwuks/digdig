@@ -7,9 +7,19 @@ const endpoints: Record<Provider, string> = {
 };
 const limits: Record<Provider, number> = { exa: 100, tavily: 20, firecrawl: 100, jina: 5 };
 
+function searchContent(provider: Provider, item: Record<string, unknown>): string {
+    if (provider === 'exa') {
+        return Array.isArray(item.highlights)
+            ? item.highlights.filter(passage => typeof passage === 'string').join('\n\n')
+            : '';
+    }
+    const content = provider === 'firecrawl' ? item.description : item.content;
+    return typeof content === 'string' ? content : '';
+}
+
 export async function externalSearch(provider: Provider, apiKey: string, query: string, limit: number): Promise<SearchResponse> {
     const count = Math.min(limit, limits[provider]);
-    const body = provider === 'exa' ? { query, numResults: count, type: 'auto' }
+    const body = provider === 'exa' ? { query, numResults: count, type: 'auto', contents: { highlights: true } }
         : provider === 'tavily' ? { query, max_results: count, search_depth: 'basic' }
         : { query, limit: count };
     let response: Response;
@@ -32,7 +42,7 @@ export async function externalSearch(provider: Provider, apiKey: string, query: 
     const retrievedAt = Date.now();
     const results = raw.slice(0, count).filter(item => typeof item?.url === 'string' && item.url).map((item, index) => ({
         title: typeof item.title === 'string' ? item.title : '', url: item.url,
-        content: provider === 'tavily' ? item.content ?? '' : provider === 'firecrawl' ? item.description ?? '' : provider === 'jina' && typeof item.content === 'string' ? item.content : '',
+        content: searchContent(provider, item),
         ...(provider === 'jina' && typeof item.content === 'string' && item.content.trim() ? { contentType: 'extracted' as const, contentCompleteness: 'unverified' as const, extractor: 'jina', extractedAt: retrievedAt } : {}),
         engine: provider, category: 'general', retrievedAt, rank: index + 1,
     }));
