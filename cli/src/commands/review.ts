@@ -18,7 +18,7 @@ import {
   aggregateAll,
   PolicyInput,
 } from '../claims/policy.js';
-import { mutateSessionState, resolveSessionPath } from '../deep/session.js';
+import { mutateSessionState, resolveSessionPath, touchSessionMeta } from '../deep/session.js';
 import { createErrorEnvelope, createSuccessEnvelope } from '../protocol.js';
 import { policyInput } from '../claims/policy-input.js';
 
@@ -65,6 +65,7 @@ export async function runPolicyAggregate(
       saveEvidences(sessionDir, allEvidences);
       saveClaims(sessionDir, allClaims);
       saveReviews(sessionDir, [...reviewMap.values()]);
+      touchSessionMeta(sessionDir);
       return reviews;
     });
   } catch (error) {
