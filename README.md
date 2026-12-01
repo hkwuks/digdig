@@ -989,7 +989,18 @@ The six direct providers use the `ollamaApiKey`, `deepseekApiKey`, `exaApiKey`, 
 
 `dg --engines-list` reports provider configuration as `not_configured` or `unverified`: configuration is not proof of valid authentication, and external providers are not queried for a paid probe. SearXNG discovery may still request its `/config` endpoint. Search output includes `providerResults` per query and provider: `received` is the provider response count; `returned` is the number included after filtering, fusion and limits. A successful session call has already saved the returned results. Agents should use them before searching externally; zero results, failures, unsupported capabilities or an evidence gap can justify a follow-up. A session error can include `partialResults` and `sessionWrite: unconfirmed` so the caller can inspect and import rather than repeat a paid search.
 
-When you request a time range, language, category or page, search JSON includes `filterScope`. Its `requested` object holds the values, `forwardedBy` lists providers that received them and responded, and `unsupportedBy` lists direct adapters that ran without them. SearXNG forwards request parameters to its search service. Individual engines can vary in how they honor them.
+When you request a time range, language, category or page, `filterScope.requested` records the values. Under `filterScope.providers`, each route lists the fields it forwarded and the fields it skipped (`notForwarded`). An unsuccessful route lists mapped fields under `unconfirmed`. A successful request confirms transmission. Search engines can vary in how they apply the conditions.
+
+| Search route | Conditions sent by dg |
+| --- | --- |
+| SearXNG | Time, language, page and categories |
+| Exa | Publication window (1, 7, 30 or 365 days) and the news category |
+| Tavily API or CLI | Time, language and one topic (general, news or finance) |
+| Firecrawl API or CLI | Time and any combination of general, news and images |
+| Jina | Language preference, page and one of general, news or images |
+| Ollama, DeepSeek | Query and result limit only |
+
+If a route cannot express the entire category selection, it skips that condition. An unrestricted time range (`all`) needs no date parameter on direct routes.
 
 Jina search content is marked `contentCompleteness: unverified`; `--quality` warns about possibly incomplete historic search bodies without changing them. Independent concurrent Agents are not intercepted or globally deduplicated.
 
@@ -1239,6 +1250,7 @@ dg doc-search <session-name> "search query" --path ./docs
 - Session result and graph mutations use a per-session lock plus a transaction. Claims, evidence, verdicts and reviews live in the same `session.sqlite`, so one `evidence-verify` writes all four tables in a single transaction rather than across separate files.
 - URL extraction is not an SSRF security boundary; use only trusted public URLs.
 - Local document scanning has no defined symbolic-link boundary or cycle policy.
+- Local document indexes created with the old paragraph splitter are rebuilt on the next indexed search. Evidence already saved in a session keeps its original text.
 - Index rebuilds overwrite the current persistence files; an interruption or disk failure can require re-indexing.
 
 ---

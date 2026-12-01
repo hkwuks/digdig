@@ -5,6 +5,8 @@ import { delimiter, join, resolve, sep } from 'path';
 import type { SearchResponse } from '../service.js';
 import type { ExtractedContent } from './extractor.js';
 import { SearchError } from '../errors.js';
+import { cliFilterArgs, type NativeParams } from '../search-filters.js';
+import { firecrawlResults } from '../firecrawl-results.js';
 import { providerCliEnv } from '../config.js';
 
 const exec = promisify(execFile);
@@ -39,16 +41,12 @@ export async function installedFirecrawlStatus(): Promise<'authenticated' | 'not
     }
 }
 
-export async function installedFirecrawlSearch(query: string, limit: number): Promise<SearchResponse> {
+export async function installedFirecrawlSearch(query: string, limit: number, params: NativeParams = {}): Promise<SearchResponse> {
     try {
-        const { stdout } = await run(['search', query, '--limit', String(Math.min(limit, 100)), '--no-domain-tools', '--json'], 60000);
+        const { stdout } = await run(['search', query, '--limit', String(Math.min(limit, 100)), '--no-domain-tools', '--json', ...cliFilterArgs(params)], 60000);
         const data = stdout.trim() === 'No results found.' ? { success: true, data: {} } : JSON.parse(stdout);
-        if (data?.success !== true || !data?.data || (data.data.web !== undefined && !Array.isArray(data.data.web))) throw new Error('invalid response');
-        const retrievedAt = Date.now();
-        const results = (data.data.web ?? []).filter((item: any) => typeof item?.url === 'string' && item.url).map((item: any, index: number) => ({
-            title: typeof item.title === 'string' ? item.title : '', url: item.url,
-            content: typeof item.description === 'string' ? item.description : '', engine: 'firecrawl', category: 'general', retrievedAt, rank: index + 1,
-        }));
+        if (data?.success !== true) throw new Error('invalid response');
+        const results = firecrawlResults(data.data, limit, Date.now());
         return { query, numberOfResults: results.length, results, suggestions: [], answers: [], corrections: [], infoboxes: [], unresponsiveEngines: [] };
     } catch { throw new SearchError('BAD_RESPONSE', 'Firecrawl CLI search failed or returned an invalid response', 'firecrawl'); }
 }

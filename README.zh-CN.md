@@ -981,7 +981,18 @@ dg 也可复用已认证的 Tavily 或官方 Firecrawl CLI。Tavily CLI 支持�
 
 `dg --engines-list` 的 `providers` 区分 `not_configured` 与 `unverified`：后者只表示已配置或本机工具可启动，不代表密钥有效；不会向外部搜索服务发送付费探测。SearXNG 的引擎发现仍可能访问其 `/config`。实际搜索返回的 `providerResults` 按查询和工具报告成功/失败、`received`（服务返回数量）和 `returned`（过滤、融合和限制后返回数量）；同时指定会话并成功写入时，返回结果已在该会话中。Agent 应先使用这些结果，只有零结果、失败、不支持或仍有证据缺口时才考虑补充外部搜索；主动刷新和独立验证仍可按需进行。会话写入失败时，`partialResults` 可帮助恢复已获得的结果，`sessionWrite: unconfirmed` 表示需先检查会话，不要直接重复请求。
 
-指定时间、语言、分类或页码时，搜索 JSON 会附带 `filterScope`。`requested` 记录请求值，`forwardedBy` 列出收到这些参数并返回响应的服务，`unsupportedBy` 列出按原查询执行且当前无法转发这些参数的直连服务。SearXNG 背后各引擎实际采用了哪些条件，需结合结果判断。
+指定时间、语言、分类或页码时，`filterScope.requested` 记录请求值。`filterScope.providers` 按服务列出已发送的字段（`forwarded`）和跳过的字段（`notForwarded`）。调用失败时，已映射但无法确认送达的字段列入 `unconfirmed`。服务收到请求后，各引擎实际采用条件的方式可能不同。
+
+| 搜索路线 | dg 可发送的条件 |
+| --- | --- |
+| SearXNG | 时间、语言、页码、分类 |
+| Exa | 发布时间窗口（最近 1、7、30 或 365 天）和新闻分类 |
+| Tavily API 或 CLI | 时间、语言和一个主题（general、news、finance） |
+| Firecrawl API 或 CLI | 时间，以及 general、news、images 的任意组合 |
+| Jina | 语言偏好、页码，以及 general、news、images 中的一项 |
+| Ollama、DeepSeek | 仅查询和结果条数 |
+
+如果某个服务无法表达完整的分类组合，dg 会跳过该服务的分类条件。直连服务在时间范围为 `all` 时省略日期参数。
 
 Jina 搜索的 `contentCompleteness: unverified` 表示正文完整性未确认；`--quality` 会提示可能受影响的历史记录，不改写会话。独立 Agent 的并发调用不会被自动拦截或跨进程去重。
 
@@ -1231,6 +1242,7 @@ dg doc-search <session-name> "关键词" --path ./docs
 - 会话结果和图谱写入使用会话级锁加事务。Claim、Evidence、Verdict、Review 都在同一个 `session.sqlite` 里，一次 `evidence-verify` 在单个事务内写完这四张表，不涉及多文件。
 - URL 提取不构成 SSRF 安全边界，只应处理受信任的公开 URL。
 - 本地文档扫描尚未定义符号链接的遍历边界或循环保护策略。
+- 使用旧版分段方式生成的本地文档索引会在下次索引搜索时重建。会话中已保存的证据保留原文。
 - 索引重建会直接覆盖当前持久化文件；进程中断或磁盘故障后可能需要重新建立索引。
 
 ---

@@ -52,7 +52,7 @@ export function originTool(engine: string, externalProviders: readonly string[])
 
 /**
  * Apply the same hygiene SearXNG already applies to its own results: drop the
- * entries a provider returned without a title or body, then collapse near
+ * entries a provider returned without a title or usable content, then collapse near
  * duplicates by content.
  *
  * The order matters and is the whole point. `jaccardSimilarity('', '')` is 1,

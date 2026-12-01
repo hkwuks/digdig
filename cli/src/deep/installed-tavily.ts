@@ -5,6 +5,7 @@ import { delimiter, join, resolve, sep } from 'path';
 import type { ExtractedContent } from './extractor.js';
 import type { SearchResponse } from '../service.js';
 import { SearchError } from '../errors.js';
+import { cliFilterArgs, type NativeParams } from '../search-filters.js';
 import { providerCliEnv } from '../config.js';
 
 const exec = promisify(execFile);
@@ -59,15 +60,15 @@ export async function installedTavilyExtract(url: string, timeoutMs: number): Pr
     } catch { return null; }
 }
 
-export async function installedTavilySearch(query: string, limit: number): Promise<SearchResponse> {
+export async function installedTavilySearch(query: string, limit: number, params: NativeParams = {}): Promise<SearchResponse> {
     try {
-        const result = await runTavily(['search', query, '--json', '--max-results', String(Math.min(limit, 20))], 15000);
+        const result = await runTavily(['search', query, '--json', '--max-results', String(Math.min(limit, 20)), ...cliFilterArgs(params)], 15000);
         const data = JSON.parse(result.stdout);
         if (!Array.isArray(data?.results)) throw new Error('invalid response');
         const retrievedAt = Date.now();
         const results = data.results.filter((item: any) => typeof item?.url === 'string' && item.url).map((item: any, index: number) => ({
             title: typeof item.title === 'string' ? item.title : '', url: item.url,
-            content: typeof item.content === 'string' ? item.content : '', engine: 'tavily', category: 'general', retrievedAt, rank: index + 1,
+            content: typeof item.content === 'string' ? item.content : '', engine: 'tavily', category: String(params.topic ?? 'general'), retrievedAt, rank: index + 1,
         }));
         return { query, numberOfResults: results.length, results, suggestions: [], answers: [], corrections: [], infoboxes: [], unresponsiveEngines: [] };
     } catch {

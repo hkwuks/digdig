@@ -6,6 +6,7 @@ export interface DedupItem {
     url: string;
     title: string;
     content: string;
+    imageUrl?: string;
 }
 
 function normalizeUrl(url: string): string {
@@ -107,6 +108,10 @@ export function dedupeByJaccard<T extends DedupItem>(items: T[], threshold: numb
     // ponytail: O(n^2) comparison is acceptable for bounded result batches; add candidate indexing if batches grow.
     for (const item of items) {
         const content = item.content;
+        if (item.imageUrl && !content.trim()) {
+            kept.push(item);
+            continue;
+        }
         let isDuplicate = false;
         for (const existing of contents) {
             if (jaccardSimilarity(content, existing) >= jaccardThreshold(content, existing, threshold)) {
@@ -130,16 +135,8 @@ export function dedupe<T extends DedupItem>(items: T[], threshold: number = 0.92
 }
 
 /**
- * Drop results with no title or no body.
- *
- * Every provider is expected to return both, and SearXNG already applied this
- * rule to its own results before this function lived here. Promoting it to the
- * shared module is what lets a second path apply the same rule instead of
- * re-deciding it.
- *
- * Must run before `dedupe`: `jaccardSimilarity('', '')` is 1, so a batch of
- * body-less results would otherwise collapse into one rather than being dropped.
+ * A titled result needs text or a provider-supplied image URL.
  */
-export function filterEmptyResults<T extends { title: string; content: string }>(items: T[]): T[] {
-    return items.filter(item => item.title.trim().length > 0 && item.content.trim().length > 0);
+export function filterEmptyResults<T extends { title: string; content: string; imageUrl?: string }>(items: T[]): T[] {
+    return items.filter(item => item.title.trim().length > 0 && (item.content.trim().length > 0 || Boolean(item.imageUrl?.trim())));
 }
