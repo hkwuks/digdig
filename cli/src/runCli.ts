@@ -1338,7 +1338,7 @@ Examples:
         .argument('<session>', 'Session directory or name')
         .description('Confirm evidence + submit stance + optional auto-policy')
         .requiredOption('--claim-id <id>', 'Claim ID')
-        .requiredOption('--evidence-file <path>', 'UTF-8 JSON file with evidence object under this session agent-inputs directory')
+        .option('--evidence-file <path>', 'UTF-8 JSON file with evidence object under this session agent-inputs directory')
         .option('--evidence-stdin', 'Read the same JSON from stdin instead of a file')
         .requiredOption('--stance <s>', 'Stance: support, refute, insufficient')
         .requiredOption('--reason <text>', 'Judgement rationale')

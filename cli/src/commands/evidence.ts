@@ -109,7 +109,7 @@ export async function runEvidenceVerify(
     return 1;
   }
   if (!isJsonObject(input.value)) {
-    console.log(JSON.stringify(createErrorEnvelope('INVALID_EVIDENCE', '--evidence-file must contain a JSON object'), null, 2));
+    console.log(JSON.stringify(createErrorEnvelope('INVALID_EVIDENCE', `${input.source} must contain a JSON object`), null, 2));
     return 1;
   }
   if (input.value.contentHash !== undefined && typeof input.value.contentHash !== 'string') {
@@ -125,7 +125,7 @@ export async function runEvidenceVerify(
   };
   if (typeof evidenceInput.resultId !== 'string' || typeof evidenceInput.quote !== 'string'
     || !Number.isSafeInteger(evidenceInput.charStart) || !Number.isSafeInteger(evidenceInput.charEnd)) {
-    console.log(JSON.stringify(createErrorEnvelope('MISSING_FIELDS', '--evidence-file must contain resultId, quote, charStart, and charEnd'), null, 2));
+    console.log(JSON.stringify(createErrorEnvelope('MISSING_FIELDS', `${input.source} must contain resultId, quote, charStart, and charEnd`), null, 2));
     return 1;
   }
   if (!evidenceInput.quote.trim()) {
