@@ -113,14 +113,14 @@ function runGit(rootPath: string, args: string[]): string | null {
     return execFileSync('git', ['-C', rootPath, ...args], {
       encoding: 'utf-8',
       stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
+    });
   } catch {
     return null;
   }
 }
 
 interface GitState {
-  head: string;
+  checkpoint: NonNullable<IndexSourceMetadata['git']>;
   changedFiles: string[];
   hasUncommittedTrackedIndexableChanges: boolean;
   hasUntrackedIndexableFiles: boolean;
@@ -128,8 +128,8 @@ interface GitState {
 
 function getGitState(rootPath: string, baseHead?: string, extensions?: string[]): GitState | null {
   const absRoot = resolve(rootPath);
-  const gitRoot = runGit(absRoot, ['rev-parse', '--show-toplevel']);
-  const head = runGit(absRoot, ['rev-parse', 'HEAD']);
+  const gitRoot = runGit(absRoot, ['rev-parse', '--show-toplevel'])?.replace(/\r?\n$/, '');
+  const head = runGit(absRoot, ['rev-parse', 'HEAD'])?.trim();
   if (!gitRoot || !head) return null;
 
   const allowedExtensions = new Set(normalizeExtensions(extensions));
@@ -143,18 +143,18 @@ function getGitState(rootPath: string, baseHead?: string, extensions?: string[])
     return relative(absRoot, absPath).replace(/\\/g, '/');
   };
 
-  const untrackedOutput = runGit(gitRoot, ['ls-files', '--others', '--exclude-standard', ...scope]);
+  const untrackedOutput = runGit(gitRoot, ['ls-files', '-z', '--others', '--exclude-standard', ...scope]);
   if (untrackedOutput === null) return null;
-  const hasUntrackedIndexableFiles = untrackedOutput.split(/\r?\n/)
+  const hasUntrackedIndexableFiles = untrackedOutput.split('\0')
     .filter(Boolean)
     .some(path => toRootRelativePath(path) !== null);
 
   const listChangedFiles = (base: string): string[] | null => {
     const output = runGit(gitRoot, [
-      'diff', '--no-renames', '--name-only', '--diff-filter=ACMRD', base, ...scope,
+      'diff', '-z', '--no-renames', '--name-only', '--diff-filter=ACMRD', base, ...scope,
     ]);
     if (output === null) return null;
-    return output.split(/\r?\n/)
+    return output.split('\0')
       .filter(Boolean)
       .map(toRootRelativePath)
       .filter((path): path is string => path !== null);
@@ -165,7 +165,7 @@ function getGitState(rootPath: string, baseHead?: string, extensions?: string[])
   if (changedFiles === null || uncommittedFiles === null) return null;
 
   return {
-    head,
+    checkpoint: { head, pathFormat: 'nul' },
     changedFiles,
     hasUncommittedTrackedIndexableChanges: uncommittedFiles.length > 0,
     hasUntrackedIndexableFiles,
@@ -359,7 +359,7 @@ export async function buildIndexFromScannedFiles(
 
   const git = getGitState(absRoot, undefined, source.extensions);
   if (git && !git.hasUncommittedTrackedIndexableChanges && !git.hasUntrackedIndexableFiles) {
-    source.git = { head: git.head };
+    source.git = git.checkpoint;
   }
   return persistIndex(rootPath, db, createMeta(absRoot, source, partial, memoryBudgetBytes));
 }
@@ -450,17 +450,17 @@ async function refreshIndexUnlocked(rootPath: string): Promise<IndexLocation> {
   const db = await loadIndex(absRoot);
   const git = getGitState(absRoot, source.git?.head, source.extensions);
   let partial = false;
-  if (git && source.git
+  if (git && source.git?.pathFormat === 'nul'
     && !git.hasUncommittedTrackedIndexableChanges
     && !git.hasUntrackedIndexableFiles) {
     partial = await refreshWithGit(absRoot, db, source, git.changedFiles, memoryBudgetBytes);
-    if (!partial) source.git = { head: git.head };
+    if (!partial) source.git = git.checkpoint;
   } else {
     partial = await refreshWithHashes(absRoot, db, source, memoryBudgetBytes);
     if (!partial) {
       const currentGit = getGitState(absRoot, undefined, source.extensions);
       if (currentGit && !currentGit.hasUncommittedTrackedIndexableChanges && !currentGit.hasUntrackedIndexableFiles) {
-        source.git = { head: currentGit.head };
+        source.git = currentGit.checkpoint;
       }
       else delete source.git;
     }
@@ -469,10 +469,13 @@ async function refreshIndexUnlocked(rootPath: string): Promise<IndexLocation> {
   return persistIndex(absRoot, db, createMeta(absRoot, source, partial, memoryBudgetBytes));
 }
 
-/** Refresh only when the index has exceeded its maximum age. */
+/** Refresh expired indexes and reconcile Git checkpoints that could have missed quoted paths. */
 export async function refreshIndexIfStale(rootPath: string): Promise<boolean> {
   const meta = getIndexMeta(rootPath);
-  if (!meta || Date.now() - meta.indexedAt < INDEX_REFRESH_INTERVAL_MS) return false;
+  if (!meta) return false;
+  const git = meta.source?.git;
+  const needsPathRescan = !meta.partial && git && git.pathFormat !== 'nul';
+  if (!needsPathRescan && Date.now() - meta.indexedAt < INDEX_REFRESH_INTERVAL_MS) return false;
   await refreshIndex(rootPath);
   return true;
 }

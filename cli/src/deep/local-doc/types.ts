@@ -46,7 +46,7 @@ export interface IndexedFileMetadata {
 export interface IndexSourceMetadata {
   files: Record<string, IndexedFileMetadata>;
   extensions: string[];
-  git?: { head: string };
+  git?: { head: string; pathFormat: 'nul' };
 }
 
 export const ORAMA_SCHEMA = {

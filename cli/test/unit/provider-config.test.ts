@@ -35,6 +35,12 @@ describe('provider API key configuration', () => {
         expect((await import('../../src/config.js')).config[field]).toBe('saved');
     });
 
+    it('loads provider keys and settings from a UTF-8 file with a BOM', async () => {
+        const saved = { exaApiKey: 'saved-exa-key', timeout: 31000 };
+        writeFileSync(join(dir, 'digdig.config.json'), '\uFEFF' + JSON.stringify(saved));
+        expect((await import('../../src/config.js')).config).toMatchObject(saved);
+    });
+
     it('uses the first configuration file without merging in user secrets', async () => {
         const userDir = join(dir, 'digdig');
         mkdirSync(userDir);

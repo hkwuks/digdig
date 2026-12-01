@@ -189,7 +189,7 @@ describe('local-doc indexer', () => {
     });
 
     afterEach(() => {
-        if (testDir) rmSync(testDir, { recursive: true, force: true });
+        if (testDir) rmSync(testDir, { recursive: true, force: true, maxRetries: 3 });
         if (sxngDir) rmSync(sxngDir, { recursive: true, force: true });
     });
 
@@ -397,6 +397,39 @@ describe('local-doc indexer', () => {
             expect((await search(db, { term: 'git diff', mode: 'fulltext', limit: 5 })).hits).toHaveLength(0);
             expect((await search(db, { term: 'hash fallback', mode: 'fulltext', limit: 5 })).hits).toHaveLength(1);
             expect((await search(db, { term: 'ownership', mode: 'fulltext', limit: 5 })).hits).toHaveLength(1);
+        });
+    }, 15_000);
+
+    it.each(['committed', 'untracked', 'previously missed'])('indexes a Chinese Git filename (%s)', async state => {
+        await withIndexRoot(async () => {
+            runGit(testDir, ['init']);
+            runGit(testDir, ['config', 'core.quotepath', 'true']);
+            runGit(testDir, ['config', 'user.email', 'test@example.com']);
+            runGit(testDir, ['config', 'user.name', 'Test User']);
+            runGit(testDir, ['add', 'rust.md']);
+            runGit(testDir, ['commit', '-m', 'Initial document']);
+            await buildIndexFromScannedFiles(testDir, scanFiles(testDir));
+
+            const filename = '中文 笔记.md';
+            writeFileSync(join(testDir, filename), 'uniquefindableword', 'utf8');
+            if (state !== 'untracked') {
+                runGit(testDir, ['add', '--', filename]);
+                runGit(testDir, ['commit', '-m', 'Add note']);
+            }
+            if (state === 'previously missed') {
+                // Old refreshes could advance HEAD without indexing the quoted path.
+                const metaPath = join(getIndexPath(testDir), 'meta.json');
+                const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+                meta.source.git = { head: execFileSync('git', ['-C', testDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() };
+                writeFileSync(metaPath, JSON.stringify(meta));
+                expect(await refreshIndexIfStale(testDir)).toBe(true);
+                expect(await refreshIndexIfStale(testDir)).toBe(false);
+            } else {
+                await refreshIndex(testDir);
+            }
+            const { search } = await import('@orama/orama');
+            const result = await search(await loadIndex(testDir), { term: 'uniquefindableword', mode: 'fulltext' });
+            expect(result.hits.map(hit => hit.document.filePath)).toEqual([filename]);
         });
     }, 15_000);
 

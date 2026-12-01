@@ -78,15 +78,18 @@ export function resolveConfigPath(): string | null {
     return null;
 }
 
+export function readConfigFile(configPath: string): Partial<SearXNGConfig> {
+    const contents = readFileSync(configPath, 'utf-8');
+    return JSON.parse(contents.replace(/^\uFEFF/, ''));
+}
+
 function loadConfigFile(configPath: string | null): Partial<SearXNGConfig> {
     if (!configPath) {
         return {};
     }
 
     try {
-        const content = readFileSync(configPath, 'utf-8');
-        const parsed = JSON.parse(content);
-        return parsed;
+        return readConfigFile(configPath);
     } catch {
         return {};
     }

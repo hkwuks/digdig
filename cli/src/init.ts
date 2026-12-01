@@ -2,13 +2,13 @@
  * digdig - Interactive Configuration Setup
  */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'fs';
+import { writeFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'fs';
 import { randomUUID } from 'crypto';
 import { dirname, resolve } from 'path';
 import { homedir } from 'os';
 import readline from 'readline';
 import { Writable } from 'stream';
-import { DEFAULT_CONFIG, EXTERNAL_PROVIDERS, resolveConfigPath, type SearXNGConfig } from './config.js';
+import { DEFAULT_CONFIG, EXTERNAL_PROVIDERS, readConfigFile, resolveConfigPath, type SearXNGConfig } from './config.js';
 import { PROVIDER_LABEL } from './errors.js';
 
 export type { SearXNGConfig } from './config.js';
@@ -93,7 +93,7 @@ export async function initConfig(): Promise<number> {
         const useExisting = await configurator.confirm(`Found existing config (${existingPath}). Use it as base`);
         if (useExisting) {
             try {
-                const existing = JSON.parse(readFileSync(existingPath, 'utf-8'));
+                const existing = readConfigFile(existingPath);
                 config = { ...config, ...existing };
                 console.log('✓ Loaded existing configuration\n');
             } catch (error) {

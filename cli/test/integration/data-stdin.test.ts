@@ -45,8 +45,8 @@ function run(cmd: string, args: string[], stdin?: string): Promise<{ stdout: str
     });
 }
 
-describe('results-add --data-stdin', () => {
-    it('imports piped records into a real session', async () => {
+describe('session commands with piped input', () => {
+    it('imports piped records and verifies evidence from stdin', async () => {
         const payload = JSON.stringify([{
             url: 'https://example.com/pipe',
             title: 'Piped Article',
@@ -72,6 +72,20 @@ describe('results-add --data-stdin', () => {
         expect(approval.code).toBe(0);
         expect(JSON.parse(approval.stdout).data).toMatchObject({ approved: 1 });
         expect(JSON.parse((await run(cli, qualityArgs)).stdout).data.pending).toHaveLength(0);
+
+        const claim = await run(cli, ['claim-add', session, '--claim-stdin'], JSON.stringify({ text: 'Body delivered through a pipe.' }));
+        expect(claim.code).toBe(0);
+        const claimId = JSON.parse(claim.stdout).data.claims[0].id;
+        const verify = ['evidence-verify', session, '--claim-id', claimId, '--stance', 'support', '--reason', 'Exact quote'];
+        const evidence = JSON.stringify({ resultId: id, quote: 'Body', charStart: 0, charEnd: 4 });
+        const verified = await run(cli, [...verify, '--evidence-stdin'], evidence);
+        expect(verified.code, verified.stderr || verified.stdout).toBe(0);
+        expect(JSON.parse(verified.stdout).data).toMatchObject({ evidence: { claimId }, verdict: { stance: 'support' } });
+
+        const missing = await run(cli, verify);
+        expect(JSON.parse(missing.stdout).error.code).toBe('MISSING_JSON_INPUT');
+        const both = await run(cli, [...verify, '--evidence-file', 'evidence.json', '--evidence-stdin'], evidence);
+        expect(JSON.parse(both.stdout).error.code).toBe('MULTIPLE_JSON_INPUTS');
     }, 60_000);
 
     it('keeps origins from a provider tool and a host-only search in the same session', async () => {
