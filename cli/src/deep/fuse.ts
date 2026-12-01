@@ -159,9 +159,9 @@ export function fuseResults(input: FusionInput): FusionOutput {
 /** Merge envelope metadata, which no ranking participates in. */
 export function mergeEnvelopeMetadata(
     responses: SearchResponse[],
-    base: SearchResponse | null
+    base: Partial<Pick<SearchResponse, 'answers' | 'suggestions' | 'unresponsiveEngines'>> | null
 ): Pick<SearchResponse, 'answers' | 'suggestions' | 'unresponsiveEngines'> {
-    const answers: string[] = [];
+    const answers = new Map<string, SearchResponse['answers'][number]>();
     const suggestions: string[] = [];
     // Keyed by engine name: two providers reporting the same engine as down must
     // collapse to one line, and the first reason to arrive is the one kept — a
@@ -176,18 +176,16 @@ export function mergeEnvelopeMetadata(
             unresponsive.set(entry.engine, entry.reason ?? '');
         }
     };
-    for (const response of responses) {
-        add(answers, response.answers ?? []);
+    for (const response of base ? [...responses, base] : responses) {
+        for (const answer of response.answers ?? []) {
+            const key = JSON.stringify(answer);
+            if (!answers.has(key)) answers.set(key, answer);
+        }
         add(suggestions, response.suggestions ?? []);
-        addUnresponsive(response.unresponsiveEngines);
-    }
-    if (base) {
-        add(answers, base.answers ?? []);
-        add(suggestions, base.suggestions ?? []);
-        addUnresponsive(base.unresponsiveEngines);
+        addUnresponsive(response.unresponsiveEngines ?? []);
     }
     return {
-        answers,
+        answers: [...answers.values()],
         suggestions,
         unresponsiveEngines: Array.from(unresponsive, ([engine, reason]) => ({ engine, reason })),
     };

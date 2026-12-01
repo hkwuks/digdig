@@ -134,6 +134,14 @@ function formatAsMarkdown(data: any): string {
     lines.push(`## Search: ${data.query || 'Unknown'}`);
     lines.push('');
 
+    const answers = (data.answers ?? []).map((answer: SearchResponse['answers'][number]) =>
+        typeof answer === 'string' ? answer : answer?.answer ?? JSON.stringify(answer)
+    ).filter(Boolean);
+    if (answers.length) {
+        lines.push('**Direct answers**', '');
+        for (const answer of answers) lines.push(answer, '');
+    }
+
     const results = data.results || [];
     if (results.length > 0) {
         lines.push(`**${results.length}** results`);
@@ -165,12 +173,15 @@ function formatAsMarkdown(data: any): string {
             lines.push(meta.join(' · '));
             lines.push('');
         }
-    } else {
+    } else if (!answers.length) {
         lines.push('No results found.');
         lines.push('');
     }
 
     if (data.providerResults?.length) {
+        for (const item of data.providerResults) {
+            if (item.paginationError) lines.push(`Partial ${item.provider} results: page ${item.paginationError.page} failed (${item.paginationError.code}).`, '');
+        }
         lines.push('**Search providers:** ' + data.providerResults.map((item: any) => `${item.provider} (${item.query}): ${item.status}${item.error ? ` (${item.error})` : ''}, received ${item.received}, returned ${item.returned}`).join(' · '));
         lines.push('');
     }
@@ -412,6 +423,7 @@ type SearchAttempt = { provider: string; query: string; mapped?: FilterKey[] } &
 function summarizeAttempts(attempts: SearchAttempt[], returnedKeys: Set<string>) {
     return attempts.map(attempt => attempt.status === 'ok' ? {
         query: attempt.query, provider: attempt.provider, status: 'ok' as const, received: attempt.response.results.length,
+        ...(attempt.response.paginationError && { paginationError: attempt.response.paginationError }),
         returned: new Set(attempt.response.results.map(result => resultUrlKey(result)).filter(key => returnedKeys.has(key))).size,
     } : {
         query: attempt.query, provider: attempt.provider, status: 'error' as const, received: 0, returned: 0,
@@ -542,7 +554,7 @@ async function runSearchInner(
         return 1;
     }
     const filters: SearchFilters = { timeRange, language: options.language, page: options.page, categories: options.categories };
-    const queries = options.queries || (options.query ? [options.query] : []);
+    let queries = options.queries ? [...new Set(options.queries)] : (options.query ? [options.query] : []);
 
     if (queries.length === 0) {
         feedbackLog('validation', 'error', { error: 'MISSING_QUERY' });
@@ -711,8 +723,7 @@ async function runSearchInner(
 
         feedbackLog('redundancy', 'ok', { count: adjustedQueries.length, failed: skippedQueries.length });
         // Replace queries with adjusted ones (skipped ones removed)
-        queries.length = 0;
-        queries.push(...adjustedQueries);
+        queries = [...new Set(adjustedQueries)];
     }
 
     const attempts: SearchAttempt[] = [];
@@ -720,7 +731,7 @@ async function runSearchInner(
         // Read the merge file before anything writes, so a bad path cannot leave
         // half a session behind.
         let mergeResults: SearchResult[] | undefined;
-        let mergeMeta: { suggestions?: string[]; answers?: string[] } = {};
+        let mergeMeta: Partial<Pick<SearchResponse, 'suggestions' | 'answers'>> = {};
         if (options.merge) {
             try {
                 const parsed = JSON.parse(readFileSync(options.merge, 'utf-8'));
@@ -798,13 +809,7 @@ async function runSearchInner(
             }
         }
 
-        const meta = mergeEnvelopeMetadata(responses, null);
-        for (const suggestion of mergeMeta.suggestions ?? []) {
-            if (!meta.suggestions.includes(suggestion)) meta.suggestions.push(suggestion);
-        }
-        for (const answer of mergeMeta.answers ?? []) {
-            if (!meta.answers.includes(answer)) meta.answers.push(answer);
-        }
+        const meta = mergeEnvelopeMetadata(responses, mergeMeta);
 
         const outputFormat = (options.format || config.defaultFormat) as 'json' | 'md';
         const returnedKeys = new Set(fusion.display.map(result => resultUrlKey(result)));
@@ -919,7 +924,7 @@ export function createProgram(argv: string[] = []): Command {
         .option('-e, --engines <engines>', `Comma-separated list of search engines; "${EXTERNAL_PROVIDERS.join('"/"')}" route to non-SearXNG providers`)
         .option('-c, --categories <cats>', 'Comma-separated list of categories')
         .option('-l, --limit <n>', 'Maximum number of results', parseLimit)
-        .option('-p, --page <n>', 'Page number for pagination', parseLimit)
+        .option('-p, --page <n>', 'Page number (SearXNG starts here and fetches more if needed)', parseLimit)
         .option('--lang <code>', 'Language code (e.g., en, zh, ja)')
         .option('--time <range>', 'Time range: day, week, month, year, all')
         .option('-f, --format <fmt>', 'Output format: md (default), json')

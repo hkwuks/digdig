@@ -908,7 +908,7 @@ obscura --version
 | `-e, --engines <list>` | 逗号分隔的搜索引擎列表（如 `google,github`）；`ollama`、`deepseek`、`exa`、`tavily`、`firecrawl`、`jina` 会改走对应后端而不是 SearXNG |
 | `-c, --categories <list>` | 逗号分隔的分类列表（如 `it,science`） |
 | `-l, --limit <n>` | 最大结果数（默认：10） |
-| `-p, --page <n>` | 翻页页码 |
+| `-p, --page <n>` | 请求页码（在 SearXNG 中为起始页） |
 | `--lang <code>` | 语言代码（如 `en`、`zh`、`ja`） |
 | `--time <range>` | 时间范围：`day`、`week`、`month`、`year`、`all` |
 | `-f, --format <fmt>` | 输出格式：`md`（默认）或 `json` |
@@ -980,6 +980,8 @@ dg --categories-list
 dg 也可复用已认证的 Tavily 或官方 Firecrawl CLI。Tavily CLI 支持限额内的免密模式。请不要把密钥提交到仓库。
 
 `dg --engines-list` 的 `providers` 区分 `not_configured` 与 `unverified`：后者只表示已配置或本机工具可启动，不代表密钥有效；不会向外部搜索服务发送付费探测。SearXNG 的引擎发现仍可能访问其 `/config`。实际搜索返回的 `providerResults` 按查询和工具报告成功/失败、`received`（服务返回数量）和 `returned`（过滤、融合和限制后返回数量）；同时指定会话并成功写入时，返回结果已在该会话中。Agent 应先使用这些结果，只有零结果、失败、不支持或仍有证据缺口时才考虑补充外部搜索；主动刷新和独立验证仍可按需进行。会话写入失败时，`partialResults` 可帮助恢复已获得的结果，`sessionWrite: unconfirmed` 表示需先检查会话，不要直接重复请求。
+
+SearXNG 从起始页开始读取，去重后的有效结果不足 `--limit` 时自动翻页。遇到空页或重复页即停止。续页请求失败时保留此前的结果，并在回执中标明失败页码。`received` 包含所有已收到的行，包括重复项。同一批查询去掉首尾空格后完全相同的只执行一次，保留首次顺序。Markdown 先显示直接答案，再列网页链接。
 
 指定时间、语言、分类或页码时，`filterScope.requested` 记录请求值。`filterScope.providers` 按服务列出已发送的字段（`forwarded`）和跳过的字段（`notForwarded`）。调用失败时，已映射但无法确认送达的字段列入 `unconfirmed`。服务收到请求后，各引擎实际采用条件的方式可能不同。
 
