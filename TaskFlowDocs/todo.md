@@ -1200,100 +1200,106 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## P2 · 避免重复引文挤占证据候选
 
 - ID: TF-20261201-a00007
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unassigned
 - Source: user-request
 - Kind: defect
 - Added: 2026-12-01
-- Updated: 2026-12-01
+- Updated: 2026-12-02
 - Goal: 同一文档重复一句话时，候选应保存正确的字符偏移，并给独立来源的匹配引文保留位置。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: 已通过对应验收，随本次修复 PR 交付。
+- Notes: 2026-12-02 在 `8fc9cf4` 复现。来源 A 重复同一句 6 次，前 5 条候选全来自 A，字符起点均为 0，来源 B 的匹配引文未入选。按原文位置定位，合并同源重复候选，并给其他匹配来源保留名额。入口为 `cli/src/claims/deterministic-checks.ts` 的 `searchCandidates`。
 
 ## P2 · 允许完整的中文短句成为证据候选
 
 - ID: TF-20261201-a00008
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unassigned
 - Source: user-request
 - Kind: defect
 - Added: 2026-12-01
-- Updated: 2026-12-01
+- Updated: 2026-12-02
 - Goal: 已批准正文为“电池保修三年。”时，用相同事实创建主张应找到该引文。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: 已通过对应验收，随本次修复 PR 交付。
+- Notes: 2026-12-02 在 `8fc9cf4` 复现。已批准正文与主张同为“电池保修三年。”，返回 0 条候选。句长门槛在匹配前过滤了完整短句。入口为 `cli/src/claims/deterministic-checks.ts` 的 `searchCandidates`。
 
 ## P2 · 提供可按需读取的待提取搜索候选
 
 - ID: TF-20261201-a00009
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unassigned
 - Source: user-request
 - Kind: defect
 - Added: 2026-12-01
-- Updated: 2026-12-01
+- Updated: 2026-12-02
 - Goal: 宿主导入搜索结果后能按需看到候选 ID、标题、URL 和短摘录，便于选择提取页面并保留简短的导入回执。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: 已通过对应验收，随本次修复 PR 交付。
 
 ## P2 · 缩短批准回执并显示操作后的待审数
 
 - ID: TF-20261201-a0000a
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unassigned
 - Source: user-request
 - Kind: defect
 - Added: 2026-12-01
-- Updated: 2026-12-01
+- Updated: 2026-12-02
 - Goal: 30 条待审中批准 1 条后，回执应报告剩余 29 条，避免回显整份旧清单。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: 已通过对应验收，随本次修复 PR 交付。
+- Notes: 2026-12-02 在 `8fc9cf4` 复现。3 条待审中批准 1 条，成功回执仍列出操作前的 3 条，实际剩 2 条。建议从操作后的状态生成简短回执。入口为 `cli/src/runCli.ts` 的批准分支。
 
 ## P2 · 本地文档零命中时保留会话待审总数
 
 - ID: TF-20261201-a0000b
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unassigned
 - Source: user-request
 - Kind: defect
 - Added: 2026-12-01
-- Updated: 2026-12-01
+- Updated: 2026-12-02
 - Goal: 会话已有 3 条待审时，零命中查询应返回 added=0、totalPending=3。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: 已通过对应验收，随本次修复 PR 交付。
+- Notes: 2026-12-02 在 `8fc9cf4` 复现。已有 1 条待审时，本地查询零命中返回 `added: 0` 和 `totalPending: 0`。建议将实际待审数带入零命中回执。入口为 `cli/src/deep/local-doc/searcher.ts` 的零命中分支。
 
 ## P2 · 在 doc-search 回执中报告索引新鲜度
 
 - ID: TF-20261201-a0000c
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unassigned
 - Source: user-request
 - Kind: defect
 - Added: 2026-12-01
-- Updated: 2026-12-01
+- Updated: 2026-12-02
 - Goal: 刷新失败使用旧索引时，调用者能从 JSON 判断 freshness 和 refreshed。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: 已通过对应验收，随本次修复 PR 交付。
+- Notes: 2026-12-02 在 `8fc9cf4` 复现。修改文档后旧正文仍能命中。索引过期且刷新受阻时，CLI 使用旧索引返回 1 条结果，JSON 省略了搜索层已有的 `freshness` 和 `refreshed`。建议透传这两个字段并报告索引时间。入口为 `cli/src/commands/doc-search.ts` 的成功回执。
 
 ## P2 · 正确编码本地来源链接中的井号
 
 - ID: TF-20261201-a0000d
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unassigned
 - Source: user-request
 - Kind: defect
 - Added: 2026-12-01
-- Updated: 2026-12-01
+- Updated: 2026-12-02
 - Goal: 文件名“设计#草稿.md”仍能定位原文件，chunk 标记保留为 URL 片段。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: 已通过对应验收，随本次修复 PR 交付。
+- Notes: 2026-12-02 在 Windows 的 `8fc9cf4` 复现。结果 URL 经 `fileURLToPath` 解码后无法还原“设计#草稿.md”的路径。建议先用 `pathToFileURL` 编码路径，再附加 chunk 片段。入口为 `cli/src/deep/local-doc/searcher.ts`。
 
 ## P3 · 处理配置文件顶层为 null 的情况
 
@@ -1304,10 +1310,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Source: user-request
 - Kind: defect
 - Added: 2026-12-01
-- Updated: 2026-12-01
+- Updated: 2026-12-02
 - Goal: 配置文件内容为 JSON null 时，CLI 和初始化向导应给出可理解的结果，避免启动时抛出属性访问异常。
 - Task: Not promoted.
 - Next action: 待排期。
+- Notes: 2026-12-02 在 `8fc9cf4` 复现。将 `digdig.config.json` 设为 `null`，`dg --help` 以退出码 1 报 `TypeError`。建议在配置读取边界验证顶层为对象，并给出包含配置路径的可理解提示。入口为 `cli/src/config.ts` 的 `readConfigFile`。
 
 ## P3 · 统一初始化向导搜索引擎提示与回车行为
 
@@ -1344,3 +1351,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: P2 · 向 Jina 搜索接口转发实际结果条数并验证请求回执
 - Task: Not promoted.
 - Next action: 随主项 TF-20261201-1965a6 验收并提交 PR。
+
+## 避免重复本地搜索让待审结果的 revision 失效
+
+- ID: TF-20261202-aea12e
+- Status: done
+- Goal: 避免重复本地搜索让待审结果的 revision 失效
+- Task: `TaskFlowDocs/achieved/2026-12-02-search-review-p2/`
+- Next action: None — completed and archived.
