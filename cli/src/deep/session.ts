@@ -109,6 +109,7 @@ export interface ApprovalError {
 export interface ApprovalResult {
     approved: number;
     total: number;
+    totalPending?: number;
     approvedResults: SessionResult[];
     error?: ApprovalError;
 }
@@ -462,17 +463,21 @@ export function appendSessionResults(
                 }
                 const bodyChanged = existing.contentType !== 'extracted' || existing.content !== nextContent;
                 const nextExtractedAt = input.extractedAt ?? Date.now();
+                const nextExtractor = input.extractor || 'default';
+                const extractorChanged = existing.extractor !== nextExtractor;
                 if (bodyChanged) {
                     existing.contentType = 'extracted';
                     existing.content = nextContent;
                     if (existing.approvedSnapshotId) existing.contentNeedsApproval = true;
                     changed = true;
                 }
-                if (existing.extractor !== (input.extractor || 'default')) {
-                    existing.extractor = input.extractor || 'default';
+                if (extractorChanged) {
+                    existing.extractor = nextExtractor;
                     changed = true;
                 }
-                if (existing.extractedAt !== nextExtractedAt) {
+                // Re-reading unchanged indexed text must not invalidate an approval selection.
+                if (existing.extractedAt !== nextExtractedAt
+                    && (nextExtractor !== 'local-index' || bodyChanged || extractorChanged || (existing.extractedAt ?? 0) <= 0)) {
                     existing.extractedAt = nextExtractedAt;
                     changed = true;
                 }
@@ -716,7 +721,12 @@ export function approveResults(sessionDir: string, selections: ApprovalSelection
         }
         writeResults(sessionDir, results, state?.data.rounds ?? 0);
         touchSessionMeta(sessionDir);
-        return { approved: approvedResults.length, total: results.length, approvedResults };
+        return {
+            approved: approvedResults.length,
+            total: results.length,
+            totalPending: results.filter(isPendingApproval).length,
+            approvedResults,
+        };
     });
 }
 

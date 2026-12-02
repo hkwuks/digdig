@@ -319,6 +319,7 @@ See SOP for detailed L1/L2/L3 complexity guidelines.
 | `dg doc-index` | Index local documents for BM25 search |
 | `dg doc-search` | Search local documents and inject results into session |
 | `dg results-add` | Append external results as pending |
+| `dg results-pending` | List up to 20 candidates awaiting extraction by default, with ID, title, URL, and short excerpt |
 | `dg graph-preprocess` | Co-occurrence + term frequency analysis |
 | `dg graph-add` | Add entities/edges to graph |
 | `dg graph-pending` | List graph facts awaiting source reconfirmation |

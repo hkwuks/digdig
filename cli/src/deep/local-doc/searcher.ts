@@ -7,6 +7,7 @@
  */
 
 import { resolve } from 'path';
+import { pathToFileURL } from 'url';
 import { count, search as oramaSearch } from '@orama/orama';
 import { distance as levenshtein } from 'fastest-levenshtein';
 import {
@@ -19,7 +20,7 @@ import {
 import { DEFAULT_BOOST } from './types.js';
 import {
   appendAndInjectSessionResults,
-  getPendingResults,
+  countPendingResults,
   initSessionDir,
   resolveSessionPath,
   SessionResultInput,
@@ -42,6 +43,7 @@ export interface DocSearchResult {
   partial: boolean;
   freshness: 'fresh' | 'stale' | 'partial';
   refreshed: boolean;
+  indexedAt: number | null;
   results: SessionResultInput[];
 }
 
@@ -109,6 +111,10 @@ export async function docSearch(opts: DocSearchOptions): Promise<DocSearchResult
   }
 
   // Load index
+  const meta = getIndexMeta(absPath);
+  const partial = meta?.partial ?? false;
+  const indexedAt = meta?.indexedAt ?? null;
+  const freshness = stale ? 'stale' : partial ? 'partial' : 'fresh';
   let db: any;
   try {
     db = await loadIndex(absPath);
@@ -152,17 +158,18 @@ export async function docSearch(opts: DocSearchOptions): Promise<DocSearchResult
       query,
       path: absPath,
       added: 0,
-      totalPending: 0,
-      partial: getIndexMeta(absPath)?.partial ?? false,
-      freshness: stale ? 'stale' : getIndexMeta(absPath)?.partial ? 'partial' : 'fresh',
+      totalPending: opts.session === 'new' ? 0 : countPendingResults(resolveSessionPath(opts.session)),
+      partial,
+      freshness,
       refreshed,
+      indexedAt,
       results: [],
     };
   }
 
   // Format as SessionResult[]
   const results: SessionResultInput[] = [];
-  const indexedAt = Date.now();
+  const extractedAt = indexedAt || Date.now();
   for (const hit of searchResult.hits) {
     const doc = hit.document;
 
@@ -177,16 +184,16 @@ export async function docSearch(opts: DocSearchOptions): Promise<DocSearchResult
     }
 
     // Build file:/// URL with absolute path
-    const absFile = resolve(absPath, doc.filePath);
-    const url = `file://${absFile}#chunk-${doc.chunkIndex}`;
+    const url = pathToFileURL(resolve(absPath, doc.filePath));
+    url.hash = `chunk-${doc.chunkIndex}`;
 
     results.push({
-      url,
+      url: url.href,
       title,
       contentType: 'extracted',
       content: doc.content || '',
       extractor: 'local-index',
-      extractedAt: indexedAt,
+      extractedAt,
       score: hit.score,
       filePath: doc.filePath,
       headings: doc.headings || [],
@@ -200,17 +207,17 @@ export async function docSearch(opts: DocSearchOptions): Promise<DocSearchResult
   initSessionDir(sessionDir);
   const { added } = appendAndInjectSessionResults(sessionDir, results);
 
-  const pendingCount = getPendingResults(sessionDir).length;
 
   return {
     session: sessionDir,
     query,
     path: absPath,
     added,
-    totalPending: pendingCount,
-    partial: getIndexMeta(absPath)?.partial ?? false,
-    freshness: stale ? 'stale' : getIndexMeta(absPath)?.partial ? 'partial' : 'fresh',
+    totalPending: countPendingResults(sessionDir),
+    partial,
+    freshness,
     refreshed,
+    indexedAt,
     results,
   };
 }

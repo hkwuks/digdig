@@ -126,6 +126,7 @@ import {
 import { runClaimAdd } from '../src/commands/claim.js';
 import { runEvidenceVerify } from '../src/commands/evidence.js';
 import { runPolicyAggregate } from '../src/commands/review.js';
+import { appendSessionResults, approveResults, getPendingResults } from '../src/deep/session.js';
 
 // ── Setup / Teardown ────────────────────────────────────────────────
 
@@ -727,6 +728,36 @@ describe('deterministic checks', () => {
   });
 
   describe('searchCandidates (Jaccard sentence matching)', () => {
+    it('anchors complete sentences and reserves a candidate for a second publisher', () => {
+      const quote = 'Battery warranty covers three years.';
+      const prefix = '📌 The manual says ' + quote + '  ';
+      const repeated = prefix + [...Array(6).fill(quote), ...['The', 'A', 'This', 'That', 'Some']
+        .map(word => word + ' ' + quote)].join('  ');
+      const first = 'https://a.example.test/warranty';
+      const second = 'https://b.example.test/warranty';
+      appendSessionResults(sessionDir, [{ url: first, content: repeated }, { url: second, content: quote }]
+        .map(result => ({ ...result, title: 'Warranty', extractor: 'fixture', extractedAt: 1, origins: [] })));
+      approveResults(sessionDir, getPendingResults(sessionDir).map(({ id, revision }) => ({ id, revision })));
+
+      const exactMatches = searchCandidates(sessionDir, quote).filter(candidate => candidate.quote === quote);
+      expect(exactMatches).toHaveLength(2);
+      expect(exactMatches).toContainEqual(expect.objectContaining({
+        resultUrl: first, charStart: prefix.length, charEnd: prefix.length + quote.length,
+      }));
+      expect(exactMatches).toContainEqual(expect.objectContaining({ resultUrl: second, charStart: 0 }));
+    });
+
+    it('finds a complete short Chinese sentence in approved content', () => {
+      const text = '电池保修三年。';
+      const url = 'https://manual.example.test/warranty';
+      appendSessionResults(sessionDir, [{ url, title: '保修', content: text, extractor: 'fixture', extractedAt: 1, origins: [] }]);
+      approveResults(sessionDir, getPendingResults(sessionDir).map(({ id, revision }) => ({ id, revision })));
+
+      expect(searchCandidates(sessionDir, text)).toContainEqual(expect.objectContaining({
+        resultUrl: url, quote: text, charStart: 0, charEnd: text.length,
+      }));
+    });
+
     it('should find relevant sentences for a keyword-rich claim', () => {
       const candidates = searchCandidates(sessionDir, 'Tokio is the most widely used async runtime');
       expect(candidates.length).toBeGreaterThanOrEqual(1);

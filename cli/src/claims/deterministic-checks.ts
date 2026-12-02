@@ -9,6 +9,7 @@
 import { createHash } from 'crypto';
 import { EvidenceSpan } from './types.js';
 import { SessionResult, getApprovedResults } from '../deep/session.js';
+import { sourceKey } from '../deep/dedupe.js';
 
 // ── Anchor check ────────────────────────────────────────────────────
 
@@ -139,6 +140,7 @@ export function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
 const JACCARD_THRESHOLD = 0.3;
 const CJK_JACCARD_THRESHOLD = 0.2;
 const MAX_CANDIDATES = 5;
+const HAN_CHARACTER = /[\u3400-\u9fff]/u;
 
 /**
  * Search approved session results for candidate evidence supporting the claim.
@@ -152,21 +154,29 @@ export function searchCandidates(
   if (keywords.length === 0) return [];
 
   const keywordSet = new Set(keywords);
-  const threshold = /[\u3400-\u9fff]/u.test(claimText)
+  const threshold = HAN_CHARACTER.test(claimText)
     ? CJK_JACCARD_THRESHOLD
     : JACCARD_THRESHOLD;
   const approved = getApprovedResults(sessionDir);
 
-  const candidates: Array<{ score: number; candidate: EvidenceCandidate }> = [];
+  const candidates: Array<{ score: number; source: string; candidate: EvidenceCandidate }> = [];
 
   for (const result of approved) {
     const content = result.content!;
-    // Split into sentences
+    const source = sourceKey(result.url) ?? result.url;
+    const seenQuotes = new Set<string>();
+    let domain = '';
+    try { domain = new URL(result.url).hostname; } catch { /* empty */ }
+
     const sentences = content.split(/(?<=[!?。！？])\s*|(?<=\.)\s+|(?<=\n)\s*/);
+    let offset = 0;
 
     for (const sentence of sentences) {
+      // Search from the previous boundary so an earlier substring cannot supply this offset.
+      const start = content.indexOf(sentence, offset);
+      offset = start + sentence.length;
       const trimmed = sentence.trim();
-      if (trimmed.length < 10) continue;
+      if (seenQuotes.has(trimmed) || (trimmed.length < 10 && !HAN_CHARACTER.test(trimmed))) continue;
 
       const words = tokenize(trimmed);
       if (words.length === 0) continue;
@@ -175,18 +185,16 @@ export function searchCandidates(
       const score = jaccardSimilarity(keywordSet, wordSet);
       if (score < threshold) continue;
 
-      const charStart = content.indexOf(trimmed);
-      if (charStart === -1) continue;
+      seenQuotes.add(trimmed);
+      const charStart = start + sentence.length - sentence.trimStart().length;
       const charEnd = charStart + trimmed.length;
       const contentHash = createHash('sha256')
         .update(trimmed)
         .digest('hex');
 
-      let domain = '';
-      try { domain = new URL(result.url).hostname; } catch { /* empty */ }
-
       candidates.push({
         score,
+        source,
         candidate: {
           resultId: result.id,
           resultUrl: result.url,
@@ -195,15 +203,27 @@ export function searchCandidates(
           charEnd,
           contentHash,
           domain,
-          author: (result as any).byline || undefined,
-          siteName: (result as any).siteName || undefined,
+          author: result.byline || undefined,
+          siteName: result.siteName || undefined,
         },
       });
     }
   }
 
-  // Sort by Jaccard score descending, take top N
   candidates.sort((a, b) => b.score - a.score);
 
-  return candidates.slice(0, MAX_CANDIDATES).map(c => c.candidate);
+  // Reserve a slot for each source's best match, then fill spare slots by score.
+  const sources = new Set<string>();
+  const selected = new Set<typeof candidates[number]>();
+  for (const entry of candidates) {
+    if (sources.has(entry.source)) continue;
+    sources.add(entry.source);
+    selected.add(entry);
+    if (selected.size === MAX_CANDIDATES) break;
+  }
+  for (const entry of candidates) {
+    if (selected.size === MAX_CANDIDATES) break;
+    selected.add(entry);
+  }
+  return candidates.filter(entry => selected.has(entry)).map(entry => entry.candidate);
 }

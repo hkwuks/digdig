@@ -46,6 +46,70 @@ function run(cmd: string, args: string[], stdin?: string): Promise<{ stdout: str
 }
 
 describe('session commands with piped input', () => {
+    it('lists only pending extraction candidates while keeping the import receipt short', async () => {
+        const target = join(home, 'extraction-candidates');
+        const first = {
+            url: 'https://example.test/first',
+            title: 'First',
+            excerpt: 'A sufficiently long search excerpt. '.repeat(10),
+            tool: 'fixture',
+            query: 'test',
+        };
+        const second = { ...first, url: 'https://example.test/second', title: 'Second' };
+        const added = await run(cli, ['results-add', target, '--kind', 'search', '--data-stdin'], JSON.stringify([first, second]));
+        expect(added.code).toBe(0);
+        expect(JSON.parse(added.stdout).data).toMatchObject({ added: 2, pendingExtraction: 2 });
+        expect(added.stdout).not.toContain(first.url);
+
+        const before = loadSessionResults(target);
+        const listing = await run(cli, ['results-pending', target, '--limit', '1']);
+        expect(listing.code, listing.stderr || listing.stdout).toBe(0);
+        expect(JSON.parse(listing.stdout).data).toEqual({
+            totalPendingExtraction: 2,
+            results: [{ id: before[0].id, title: first.title, url: first.url, excerpt: first.excerpt.slice(0, 200) }],
+        });
+        expect(loadSessionResults(target)).toEqual(before);
+        const extracted = await run(cli, ['results-add', target, '--kind', 'extracted', '--data-stdin'], JSON.stringify([{
+            ...first, content: 'Verified page body.', extractor: 'fixture',
+        }]));
+        expect(extracted.code).toBe(0);
+        expect(JSON.parse((await run(cli, ['results-pending', target])).stdout).data).toMatchObject({
+            totalPendingExtraction: 1,
+            results: [{ url: second.url }],
+        });
+        const invalid = await run(cli, ['results-pending', target, '--limit', '0']);
+        expect(invalid.code).toBe(1);
+        expect(JSON.parse(invalid.stdout).error.code).toBe('INVALID_LIMIT');
+
+        const missing = join(home, 'no-extraction-candidates');
+        expect(JSON.parse((await run(cli, ['results-pending', missing])).stdout).data).toEqual({
+            totalPendingExtraction: 0, results: [],
+        });
+        expect(existsSync(missing)).toBe(false);
+    }, 20_000);
+
+    it('reports post-approval pending counts without sending the old review list', async () => {
+        const target = join(home, 'approval-count');
+        const records = Array.from({ length: 30 }, (_, index) => ({
+            url: 'https://example.test/approval/' + index,
+            title: 'Approval result ' + index,
+            content: 'Verified fixture body ' + index,
+            extractor: 'fixture',
+            tool: 'fixture',
+            query: 'review',
+        }));
+        const added = await run(cli, ['results-add', target, '--kind', 'extracted', '--data-stdin'], JSON.stringify(records));
+        expect(added.code).toBe(0);
+        const [{ id, revision }] = loadSessionResults(target);
+        const response = await run(cli, ['--session', target, '--quality', '--approve-stdin'], JSON.stringify([{ id, revision }]));
+        expect(response.code, response.stderr || response.stdout).toBe(0);
+        const { data } = JSON.parse(response.stdout);
+        expect(data).toMatchObject({ approved: 1, total: 30, totalPending: 29 });
+        expect(data).not.toHaveProperty('facts');
+        expect(data.selectedResults).toHaveLength(1);
+        expect(loadSessionResults(target).filter(result => result.status === 'pending')).toHaveLength(29);
+    }, 20_000);
+
     it('imports piped records and verifies evidence from stdin', async () => {
         const payload = JSON.stringify([{
             url: 'https://example.com/pipe',

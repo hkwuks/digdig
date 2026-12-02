@@ -3,13 +3,15 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'fs'
 import { execFileSync } from 'child_process';
 import { join, dirname, resolve } from 'path';
 import { tmpdir } from 'os';
+import { fileURLToPath } from 'url';
 import { scan, scanBatches, scanFiles } from '../../src/deep/local-doc/scanner.js';
 import { buildIndex, buildIndexFromBatches, buildIndexFromScannedFiles, calculateIndexMemoryBudget, getIndexMeta, getIndexPath, hasIndex, loadIndex, refreshIndex, refreshIndexIfStale } from '../../src/deep/local-doc/indexer.js';
 import { docSearch } from '../../src/deep/local-doc/searcher.js';
+import { runDocSearch } from '../../src/commands/doc-search.js';
 import { runCli } from '../../src/runCli.js';
 import { config } from '../../src/config.js';
 import { buildPendingReport } from '../../src/deep/pending-facts.js';
-import { appendSessionResults, loadSessionResults, loadSessionRounds, resolveSessionPath } from '../../src/deep/session.js';
+import { appendSessionResults, approveResults, loadSessionResults, loadSessionRounds, resolveSessionPath } from '../../src/deep/session.js';
 
 // Helper: create temp directory with test files
 function createTestDir(files: Record<string, string>): string {
@@ -473,6 +475,83 @@ describe('local-doc searcher', () => {
     afterEach(() => {
         if (testDir) rmSync(testDir, { recursive: true, force: true });
         if (sessionDir) rmSync(sessionDir, { recursive: true, force: true });
+    });
+
+    it('keeps a pending revision on a repeat search and advances it after an actual edit', async () => {
+        await withIndexRoot(async () => {
+            const options = { session: 'revision', query: 'tokio', path: testDir, topK: 1 };
+            const first = await docSearch(options);
+            // Simulate a saved record that used query time as its extraction time.
+            appendSessionResults(first.session, [{ ...first.results[0], extractedAt: Date.now() - 60_000 }]);
+            const [{ id, revision }] = loadSessionResults(first.session);
+
+            await docSearch(options);
+            expect(loadSessionResults(first.session)[0].revision).toBe(revision);
+            expect(approveResults(first.session, [{ id, revision }]).approved).toBe(1);
+            const approvedRevision = loadSessionResults(first.session)[0].revision;
+
+            writeFileSync(join(testDir, 'guide.md'), '# Async\n\nTokio documentation now includes cancellation.');
+            await refreshIndex(testDir);
+            await docSearch(options);
+            expect(loadSessionResults(first.session).find(result => result.id === id)).toMatchObject({
+                status: 'pending',
+                content: expect.stringContaining('cancellation'),
+            });
+            expect(approveResults(first.session, [{ id, revision: approvedRevision }]).error?.code).toBe('RESULT_REVISION_CONFLICT');
+        });
+    });
+
+    it('reports the actual pending count when a local query has no hits', async () => {
+        await withIndexRoot(async () => {
+            sessionDir = resolveSessionPath('pending-count');
+            appendSessionResults(sessionDir, [1, 2, 3].map(index => ({
+                url: 'https://example.test/' + index,
+                title: 'Fixture',
+                content: 'An extracted body.',
+                contentType: 'extracted' as const,
+                extractor: 'fixture',
+                extractedAt: 1,
+                origins: [{ tool: 'fixture', query: 'test' }],
+            })));
+
+            const result = await docSearch({ session: sessionDir, query: 'zzzzzzzzzzzz', path: testDir, topK: 5 });
+            expect(result).toMatchObject({ added: 0, totalPending: 3, results: [] });
+            expect(loadSessionResults(sessionDir)).toHaveLength(3);
+        });
+    });
+
+    it('reports the old index time when refresh is blocked and search uses that index', async () => {
+        await withIndexRoot(async () => {
+            const options = { session: 'stale', query: 'tokio', path: testDir, topK: 1, boost: 'content:1' };
+            await docSearch({ ...options, boost: { content: 1 } });
+            const indexPath = getIndexPath(testDir);
+            const metaPath = join(indexPath, 'meta.json');
+            const indexedAt = Date.now() - 31 * 24 * 60 * 60 * 1000;
+            const meta = JSON.parse(readFileSync(metaPath, 'utf-8'));
+            writeFileSync(metaPath, JSON.stringify({ ...meta, indexedAt }), 'utf-8');
+            mkdirSync(join(indexPath, '.lock'));
+
+            const output = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+            try {
+                expect(await runDocSearch(options)).toBe(0);
+                expect(JSON.parse(String(output.mock.lastCall![0])).data).toMatchObject({
+                    freshness: 'stale', refreshed: false, indexedAt, results: [expect.any(Object)],
+                });
+            } finally {
+                output.mockRestore();
+            }
+        });
+    });
+
+    it('round-trips a Chinese local file name with a hash without consuming the chunk fragment', async () => {
+        await withIndexRoot(async () => {
+            const file = join(testDir, '设计#草稿.md');
+            writeFileSync(file, '# 设计\n\nUnique source marker: quasar.');
+            const { results } = await docSearch({ session: 'file-url', query: 'quasar', path: testDir, topK: 1 });
+            const url = new URL(results[0].url);
+            expect(fileURLToPath(url)).toBe(file);
+            expect(url.hash).toBe('#chunk-0');
+        });
     });
 
     it('finds a misspelled title and does not repeat the frontmatter title', async () => {

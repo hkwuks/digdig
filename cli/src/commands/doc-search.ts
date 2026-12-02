@@ -47,6 +47,9 @@ export async function runDocSearch(options: DocSearchCliOptions): Promise<number
       added: result.added,
       totalPending: result.totalPending,
       partial: result.partial,
+      freshness: result.freshness,
+      refreshed: result.refreshed,
+      indexedAt: result.indexedAt,
       results: result.results,
     });
     console.log(JSON.stringify(envelope, null, 2));

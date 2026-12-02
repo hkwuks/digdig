@@ -884,6 +884,7 @@ obscura --version
 | `dg graph-traverse <session>` | 遍历推理路径 |
 | `dg graph-obfuscate <session>` | 列出混淆候选 |
 | `dg results-add <session> --kind <search|extracted> --data-file <path>` | 从会话专属 UTF-8 JSON 导入外部搜索或已提取正文；所有接收 JSON 的命令都同时支持 `--data-stdin` |
+| `dg results-pending <session> [--limit <n>]` | 以 JSON 列出待提取候选 |
 | `dg doc-index <path>` | 索引本地文档（用于 BM25 搜索） |
 | `dg doc-search <session> <query> --path <path>` | 搜索已索引文档并将结果注入会话 |
 | `dg claim-add <session> --claims-file <path>` | 从 UTF-8 JSON 文件提交原子化陈述（支持单条或批量，自动证据搜索） |
@@ -1175,6 +1176,8 @@ dg results-add <session-name> --kind search --tool exa --query "async runtime" `
 
 搜索导入后结果标记为 `pending`，必须执行 `extract --session`；检查 `stats.success`、`stats.failed` 和 `session.updated`，只审批 `--quality` 输出中 `verified: true` 的结果。如果外部工具已返回正文，必须使用 `--kind extracted` 并提供非空 `content` 和 `extractor`，它会直接等待审批而不再重复提取。提取失败的结果保持待审，不能进入图谱。`tool` 与 `query` 记录发现来源。
 
+用 `dg results-pending <session> --limit 20` 读取候选 ID、标题、URL 和短摘录。`totalPendingExtraction` 是待提取总数。审批回执的 `totalPending` 是操作后剩余的待审数。
+
 ### 结构化 JSON 输入
 
 所有结构化写入都必须使用 `.digdig/sessions/<session-name>/agent-inputs/` 下的 UTF-8 JSON 文件。这样可避免 PowerShell 转义和 Windows 命令行长度限制，隔离并发会话，并为每次写入留下可检查的输入。CLI 会拒绝内联 JSON 及会话外文件。
@@ -1218,6 +1221,8 @@ dg doc-search <session-name> "关键词" --path ./docs
 2. **会话注入** — 每个命中文档块都作为 `contentType: "extracted"`、`extractor: "local-index"` 的 `SessionResult`，以待审状态注入会话。
 3. **同一管道** — 结果与网页结果走完全相同的流程：`--quality` → `--approve-file` → `graph-add`。新增实体前先运行 `graph-preprocess`，将其中已审批的 ID 写入 `sourceResultIds`。
 4. **会话轮次** — 本地结果并入当前轮次，不额外开启新轮；如果会话尚无轮次，首次本地命中会建立第 1 轮，之后的网络搜索进入第 2 轮。本地搜索无命中时不会建立轮次。
+
+搜索回执包含 `freshness`、`refreshed` 和索引时间 `indexedAt`（Unix 毫秒）。刷新失败且搜索使用旧索引时，`freshness` 为 `"stale"`。
 
 **索引选项：**
 
