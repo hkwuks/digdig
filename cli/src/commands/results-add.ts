@@ -100,3 +100,22 @@ export async function runResultsAdd(options: ResultsAddOptions): Promise<number>
     }), null, 2));
     return 0;
 }
+
+export function runResultsPending(session: string, limit: number): number {
+    if (!Number.isSafeInteger(limit) || limit <= 0) {
+        console.log(JSON.stringify(createErrorEnvelope('INVALID_LIMIT', 'Limit must be a positive safe integer'), null, 2));
+        return 1;
+    }
+
+    const pending = session === 'new' ? [] : getPendingExtractionResults(resolveSessionPath(session));
+    console.log(JSON.stringify(createSuccessEnvelope({
+        totalPendingExtraction: pending.length,
+        results: pending.slice(0, limit).map(({ id, title, url, excerpt }) => ({
+            id,
+            title,
+            url,
+            excerpt: excerpt?.slice(0, 200) ?? '',
+        })),
+    }), null, 2));
+    return 0;
+}

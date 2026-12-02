@@ -898,6 +898,7 @@ No extra npm dependencies needed — Obscura is called via CLI. Auto-detected fr
 | `dg graph-traverse <session>` | Traverse reasoning paths |
 | `dg graph-obfuscate <session>` | List obfuscation candidates |
 | `dg results-add <session> --kind <search|extracted> --data-file <path>` | Import external discovery or extracted bodies from session-scoped UTF-8 JSON; every JSON-input command also accepts `--data-stdin` |
+| `dg results-pending <session> [--limit <n>]` | List candidates awaiting extraction as JSON |
 | `dg doc-index <path>` | Index local documents for BM25 search |
 | `dg doc-search <session> <query> --path <path>` | Search indexed docs and inject results into session |
 | `dg claim-add <session> --claims-file <path>` | Submit atomic claims from UTF-8 JSON (single or batch, auto evidence-search) |
@@ -1192,6 +1193,8 @@ dg results-add <session-name> --kind search --tool exa --query "async runtime" `
 
 Search imports become `pending` and require `extract --session`; inspect `stats.success`, `stats.failed`, and `session.updated`, then approve only entries whose `--quality` output reports `verified: true`. An external tool that already returned a body must instead use `--kind extracted` with non-empty `content` and `extractor`; it becomes pending approval without another extraction. A failed extraction remains pending and cannot enter the graph. `tool` and `query` record the discovery provenance.
 
+Use `dg results-pending <session> --limit 20` to read candidate IDs, titles, URLs, and short excerpts. `totalPendingExtraction` counts the full extraction queue. An approval receipt reports the remaining review queue as `totalPending`.
+
 ### Structured JSON Input
 
 All structured writes use a UTF-8 JSON file under `.digdig/sessions/<session-name>/agent-inputs/`. This avoids PowerShell quoting and Windows command-line length limits, keeps concurrent sessions isolated, and gives each command one inspectable input artifact. The CLI rejects inline JSON and files outside the owning session.
@@ -1226,6 +1229,8 @@ dg doc-search <session-name> "search query" --path ./docs
 2. **Session injection** — Each matched chunk is an `extracted` `SessionResult` with `extractor: "local-index"`, injected into the session as pending.
 3. **Same pipeline** — Results follow the exact same flow as web results: `--quality` → `--approve-file` → `graph-add`. Use `graph-preprocess` before adding new entities so their approved IDs become `sourceResultIds`.
 4. **Session rounds** — Local results join the current round without opening another. If a session has no rounds, the first local hit starts round 1; a later web search starts round 2. A local search with no hits does not start a round.
+
+The search response includes `freshness`, `refreshed`, and `indexedAt` (Unix milliseconds). Check `freshness: "stale"` when a refresh failed and the search used the old index.
 
 **Index options:**
 

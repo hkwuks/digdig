@@ -129,6 +129,7 @@ obscura --version
 | `dg graph-traverse <session>` | Traverse reasoning paths |
 | `dg graph-obfuscate <session>` | List obfuscation candidates |
 | `dg results-add <session> --kind <search|extracted> --data-file <path>` | Import external discovery or extracted bodies from session-scoped UTF-8 JSON |
+| `dg results-pending <session> [--limit <n>]` | List candidates awaiting extraction as JSON with IDs, titles, URLs, and short excerpts |
 | `dg doc-index <path>` | Index local documents for BM25 search |
 | `dg doc-search <session> <query> --path <path>` | Search indexed docs and inject results into session |
 | `dg claim-add <session> --claims-file <path>` | Submit atomic claims from UTF-8 JSON (single or batch, auto evidence-search) |

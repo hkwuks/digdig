@@ -24,7 +24,7 @@ import { DeepSeekService, MAX_RESULTS as DEEPSEEK_MAX_RESULTS } from './deepseek
 import { initConfig } from './init.js';
 import { runExtract, ExtractOptions } from './commands/extract.js';
 import { runGraphAdd, GraphAddOptions } from './commands/graph-add.js';
-import { runResultsAdd, ResultsAddOptions } from './commands/results-add.js';
+import { runResultsAdd, runResultsPending, ResultsAddOptions } from './commands/results-add.js';
 import { runDocIndex } from './commands/doc-index.js';
 import { runDocSearch } from './commands/doc-search.js';
 import { runGraphObfuscateCommand, GraphObfuscateOptions } from './commands/graph-obfuscate.js';
@@ -1033,6 +1033,15 @@ Search imports await extraction; extracted imports await approval.`)
         });
 
     program
+        .command('results-pending')
+        .argument('<session>', 'Session directory or name')
+        .description('List candidates awaiting extraction as JSON')
+        .option('--limit <n>', 'Maximum candidates to display (default: 20)', parseLimit)
+        .action((session, opts, command) => {
+            process.exitCode = runResultsPending(session, opts.limit ?? command.parent?.opts().limit ?? 20);
+        });
+
+    program
         .command('doc-index')
         .argument('<path>', 'Document path to index')
         .description('Index local documents for BM25 search')
@@ -1573,12 +1582,6 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
                 return;
             }
 
-            // Get pending results for Agent review
-            const pending = getPendingResults(sessionDir);
-            const facts = buildPendingReport(sessionResults, pending);
-
-            // Approval is allowed only after reporting what is waiting and how
-            // much of it carries a body.
             if (approving) {
                 const selections = readSelections('--approve-file', opts.approveFile, opts.approveStdin);
                 if (!selections) {
@@ -1587,11 +1590,12 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
                 }
                 const selectedResults = selections
                     .map(selection => sessionResults.find(result => result.id === selection.id))
-                    .filter((result): result is typeof pending[number] => Boolean(result))
+                    .filter((result): result is typeof sessionResults[number] => Boolean(result))
                     .map(result => describeResult(result));
                 const { approval, injectInfo } = approveAndInjectResults(sessionDir, selections);
 
                 if (approval.error) {
+                    const facts = buildPendingReport(sessionResults, getPendingResults(sessionDir));
                     console.log(JSON.stringify(createErrorEnvelope(
                         approval.error.code,
                         approval.error.message,
@@ -1607,9 +1611,9 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
                 console.log(JSON.stringify(createSuccessEnvelope({
                     approved: approval.approved,
                     total: approval.total,
+                    totalPending: approval.totalPending,
                     nodesAdded: injectInfo.nodesAdded,
                     edgesAdded: injectInfo.edgesAdded,
-                    facts,
                     selectedResults,
                     message: `Approved ${approval.approved} results, injected into graph (+${injectInfo.nodesAdded} nodes, +${injectInfo.edgesAdded} edges)`,
                 }), null, 2));
@@ -1617,6 +1621,8 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
                 return;
             }
 
+            const pending = getPendingResults(sessionDir);
+            const facts = buildPendingReport(sessionResults, pending);
             if (pending.length === 0) {
                 // Nothing to approve: the counts still describe the session.
                 const outputFormat = (opts.format || config.defaultFormat) as 'json' | 'md';
