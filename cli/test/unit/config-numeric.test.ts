@@ -49,7 +49,37 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe('config file numeric fields', () => {
+describe('config file', () => {
+    it.each([[null], [[]], ['text'], [42], [false]])('uses defaults when the top level is %j', async value => {
+        const fixtureDir = fixture(value);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const { config, DEFAULT_CONFIG } = await load(fixtureDir);
+            expect(config).toEqual(DEFAULT_CONFIG);
+            expect(warn).toHaveBeenCalledOnce();
+            expect(warn.mock.calls[0][0]).toContain(join(fixtureDir.cwd, 'digdig.config.json'));
+            expect(warn.mock.calls[0][0]).toContain('JSON object');
+        } finally {
+            rmSync(fixtureDir.dir, { recursive: true, force: true });
+        }
+    });
+
+    it('reports malformed JSON without including configuration contents', async () => {
+        const fixtureDir = fixture({});
+        const configPath = join(fixtureDir.cwd, 'digdig.config.json');
+        writeFileSync(configPath, '{"exaApiKey":"fixture-secret",');
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const { config, DEFAULT_CONFIG } = await load(fixtureDir);
+            expect(config).toEqual(DEFAULT_CONFIG);
+            expect(warn).toHaveBeenCalledOnce();
+            expect(warn.mock.calls[0][0]).toContain(configPath);
+            expect(warn.mock.calls[0][0]).not.toContain('fixture-secret');
+        } finally {
+            rmSync(fixtureDir.dir, { recursive: true, force: true });
+        }
+    });
+
     it.each([
         ['timeout', 25000],
         ['defaultLimit', 10],

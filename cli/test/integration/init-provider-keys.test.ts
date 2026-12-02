@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -7,10 +7,12 @@ import { join, resolve } from 'node:path';
 
 const cli = resolve('dist/index.js');
 const providers = ['Ollama', 'DeepSeek', 'Exa', 'Tavily', 'Firecrawl', 'Jina'];
+const currentEngines = { defaultEngine: 'google', allowedEngines: ['google', 'bing'] };
+const literalEngines = { defaultEngine: '-', allowedEngines: ['custom, private', '-'] };
 
-function runWizard(home: string, answers: string[], existing = false): Promise<string> {
+function runWizard(home: string, answers: string[], existing = false, engines: readonly [string, string] = ['', '']): Promise<string> {
     const prompts: [string, string][] = [
-        ['SearXNG server URL', ''], ['Default search engine', ''], ['> :', ''],
+        ['SearXNG server URL', ''], ['Default search engine', engines[0]], ['Allowed engines [', engines[1]],
         ['Default result limit', ''], ['Request timeout', ''], ['Use HTTP proxy', 'n'],
     ];
     if (existing) prompts.unshift(['Use it as base', 'y']);
@@ -45,6 +47,46 @@ function runWizard(home: string, answers: string[], existing = false): Promise<s
         });
     });
 }
+
+it('uses defaults for a null configuration in CLI startup and the wizard', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'dg-init-null-'));
+    const configFile = join(home, 'digdig.config.json');
+    try {
+        await writeFile(configFile, 'null');
+        const help = spawnSync(process.execPath, [cli, '--help'], { cwd: home, encoding: 'utf8' });
+        expect(help.status, help.stderr).toBe(0);
+        expect(help.stdout).toContain('Usage: dg');
+        expect(help.stderr).toContain(configFile);
+        expect(help.stderr).toContain('JSON object');
+
+        const wizard = await runWizard(home, providers.map(() => ''), true);
+        expect(wizard).toContain('Starting with default settings');
+        expect(JSON.parse(await readFile(configFile, 'utf8'))).toMatchObject({
+            baseUrl: 'http://localhost:8080', defaultEngine: '', allowedEngines: [],
+        });
+    } finally {
+        await rm(home, { recursive: true, force: true });
+    }
+}, 20_000);
+
+it.each([
+    { action: 'keeps', input: ['', ''], initial: currentEngines, expected: currentEngines },
+    { action: 'clears', input: ['-', '-'], initial: currentEngines, expected: { defaultEngine: '', allowedEngines: [] } },
+    { action: 'replaces', input: ['brave', 'brave, bing'], initial: currentEngines, expected: { defaultEngine: 'brave', allowedEngines: ['brave', 'bing'] } },
+    { action: 'keeps literal existing values for', input: ['', ''], initial: literalEngines, expected: literalEngines },
+] as const)('$action both engine settings as described in the prompts', async ({ input, initial, expected }) => {
+    const home = await mkdtemp(join(tmpdir(), 'dg-init-engines-'));
+    const configFile = join(home, 'digdig.config.json');
+    try {
+        await writeFile(configFile, JSON.stringify(initial));
+        const output = await runWizard(home, providers.map(() => ''), true, input);
+        expect(JSON.parse(await readFile(configFile, 'utf8'))).toMatchObject(expected);
+        expect(output).toMatch(/Default search engine[^\r\n]*Enter to keep[^\r\n]*- for none/);
+        expect(output).toMatch(/Allowed engines[^\r\n]*Enter to keep[^\r\n]*- to allow all/);
+    } finally {
+        await rm(home, { recursive: true, force: true });
+    }
+}, 20_000);
 
 it('saves optional provider keys and preserves existing keys without echoing them', async () => {
     const home = await mkdtemp(join(tmpdir(), 'dg-init-keys-'));

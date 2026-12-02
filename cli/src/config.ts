@@ -80,7 +80,11 @@ export function resolveConfigPath(): string | null {
 
 export function readConfigFile(configPath: string): Partial<SearXNGConfig> {
     const contents = readFileSync(configPath, 'utf-8');
-    return JSON.parse(contents.replace(/^\uFEFF/, ''));
+    const parsed: unknown = JSON.parse(contents.replace(/^\uFEFF/, ''));
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Configuration must contain a JSON object.');
+    }
+    return parsed as Partial<SearXNGConfig>;
 }
 
 function loadConfigFile(configPath: string | null): Partial<SearXNGConfig> {
@@ -91,6 +95,7 @@ function loadConfigFile(configPath: string | null): Partial<SearXNGConfig> {
     try {
         return readConfigFile(configPath);
     } catch {
+        console.warn(`[config] Could not load "${configPath}" as a JSON object. Using defaults.`);
         return {};
     }
 }
@@ -98,9 +103,8 @@ function loadConfigFile(configPath: string | null): Partial<SearXNGConfig> {
 /**
  * Take a numeric field from the config file only if it really is a number.
  *
- * `JSON.parse` returns whatever the file says, and the `Partial<SearXNGConfig>`
- * annotation on `loadConfigFile` is an assertion, not a check: `"timeout": "abc"`
- * reached axios as a string. Invalid numeric fields fall back to their defaults.
+ * Checking the top-level shape does not validate individual fields.
+ * Invalid numeric fields fall back to their defaults.
  *
  * Falling back rather than failing is deliberate — one typo in a shared config
  * file should not make the CLI unusable — so the fallback is reported on stderr,

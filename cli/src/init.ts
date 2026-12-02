@@ -60,16 +60,6 @@ class ConfiguratorInterface {
         }
     }
 
-    async multilineInput(prompt: string): Promise<string[]> {
-        console.log(prompt);
-        console.log('(Enter items separated by commas, or press Enter to skip)');
-        const input = await this.question('> ');
-        return input
-            .split(',')
-            .map(item => item.trim())
-            .filter(item => item.length > 0);
-    }
-
     close(): void {
         this.rl.close();
     }
@@ -96,8 +86,8 @@ export async function initConfig(): Promise<number> {
                 const existing = readConfigFile(existingPath);
                 config = { ...config, ...existing };
                 console.log('✓ Loaded existing configuration\n');
-            } catch (error) {
-                console.log('⚠ Failed to parse existing config, starting fresh\n');
+            } catch {
+                console.log(`⚠ Could not load "${existingPath}" as a JSON object. Starting with default settings.\n`);
             }
         }
     }
@@ -110,18 +100,23 @@ export async function initConfig(): Promise<number> {
     );
 
     // Configure default engine
+    const currentEngine = typeof config.defaultEngine === 'string' ? config.defaultEngine : '';
     const engineChoice = await configurator.question(
-        'Default search engine (leave blank for none)',
-        config.defaultEngine
+        `Default search engine [${currentEngine || 'none'}] (Enter to keep, - for none)`
     );
-    config.defaultEngine = engineChoice;
+    config.defaultEngine = engineChoice === '-' ? '' : engineChoice || currentEngine;
 
     // Configure allowed engines
-    const allowedEnginesInput = await configurator.multilineInput(
-        'Allowed engines (leave blank to allow all)'
+    config.allowedEngines = Array.isArray(config.allowedEngines)
+        ? config.allowedEngines.filter(engine => typeof engine === 'string')
+        : [];
+    const allowedChoice = await configurator.question(
+        `Allowed engines [${config.allowedEngines.join(', ') || 'all'}] (comma-separated, Enter to keep, - to allow all)`
     );
-    if (allowedEnginesInput.length > 0) {
-        config.allowedEngines = allowedEnginesInput;
+    if (allowedChoice === '-') {
+        config.allowedEngines = [];
+    } else if (allowedChoice) {
+        config.allowedEngines = allowedChoice.split(',').map(engine => engine.trim()).filter(Boolean);
     }
 
     // Configure default limit
