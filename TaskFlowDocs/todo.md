@@ -765,15 +765,15 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## D11 — 一批已确认的小缺陷（7 项）
 
 - ID: TF-20261103-761aa5
-- Status: inbox
+- Status: done
 - Priority: normal
 - Owner: Claude
 - Source: code-review:2026-11-03-deep
 - Added: 2026-11-03
-- Updated: 2026-11-21
+- Updated: 2026-12-02
 - Goal: 一批已确认的小缺陷：graph-explore.ts:457-471 resultCount 按 mentions 入边自增而 resultIds 是 Set（一个结果同时提两个路径实体时 2 vs 1）；graph-sampling.ts:506 mixed 策略在没有 rngSeed 时固定播 42 且 CLI 从不传 seed，--strategy mixed 永远选 community_core_path；local-doc/searcher.ts:184 与 scanner.ts:146 frontmatter 标题重复拼接成 X — X；session.ts:651 对空字符串也赋值 excerpt，Jina/Obscura 的 excerpt:'' 会清掉搜索层摘要；graph-obfuscate.ts:48-55 --fallback-rules 用裸 writeFileSync 写 graph.json，绕开会话锁且非原子；extractor.ts:390-404 与 extract.ts:15-19 把 50-99 字符的 Defuddle 结果记为失败并丢弃可用文本；session.ts:654 写入的 contentLength 无人读取且 Defuddle 记词数、Jina/Obscura 记字符数
 - Task: Not promoted.
-- Next action: frontmatter 标题重复已在批量修复任务处理；PR #56 已处理会话图事务写入和独立图原子替换；PR #61 已处理摘要覆盖、短正文和长度口径；PR #63 已处理图来源计数。
+- Next action: 已通过对应验收，随本次修复 PR 交付。
   **mixed 采样一项的处置于 2026-11-21 改判：整条采样链物理删除，不再是「暂缓」。** 删除范围 `cli/src/deep/graph-sampling.ts`(534 行)、`cli/src/commands/query-graph.ts`(251 行)、`graph.ts` 里三个只服务采样的 `PathType` 成员、3 个引用它的测试文件，以及 `runCli.ts` 的注册块与 import。`TF-20261121-0686e7` 执行。
   判据上采样的整个前提就不成立，四处缺陷同源：`augmented_chain` 每跳取度数最大的邻居、`community_core_path` 从全图最高度 hub 出发 BFS、`deep_chain` 优化路径长度而非相关性——**度数 = 被提及得多，不等是回答问题所需**；关系名从不参与选择（`collectAllEdgesBetween` 全量收边，`relation` 只打包）；有向图被当无向图（`forEachNeighbor` 不分方向，抹平「A → B」与「B 提到 A」）；种子须一次点全、无反馈环，而 explore/drill 每次只读一个实体并给出 `nextSteps`。根因是这一层**没有 query-aware 输入**：`git grep -in "embedding|pagerank|personalized" -- cli/src` 只命中一行注释，graphology 无 PageRank。拿不到 query 的采样只能拿度数当判据。
   外部对照（Microsoft GraphRAG / nano-graphrag / LightRAG / HippoRAG / LlamaIndex `KnowledgeGraphRAGRetriever` / Neo4j-NVIDIA G-Retriever）六家检索层**都不随机采样子图**，其「sampling」是 embedding 余弦 top-k、PPR 质量、token 预算切分。唯一检索时随机的 ToG-R 把随机放在 **LLM 已按问题筛完关系之后**的实体展开上，目的是省 LLM 调用——那正是 `graph-drill` 的位置，采样层没有位置。`LEGO-GraphRAG` 实测 random-walk 采样「Recall 上不到 60%，几乎无法在 GraphRAG 中使用」，且 PPR 在所有子图尺寸上全面优于它。
@@ -1304,31 +1304,24 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## P3 · 处理配置文件顶层为 null 的情况
 
 - ID: TF-20261201-a0000e
-- Status: inbox
+- Status: done
+- Goal: 配置文件内容为 JSON null 时，CLI 和初始化向导应给出可理解的结果，避免启动时抛出属性访问异常。
+- Task: `TaskFlowDocs/achieved/2026-12-02-config-init-d11/`
+- Next action: None — completed and archived.
+
+## P3 · 统一初始化向导搜索引擎提示与回车行为
+
+- ID: TF-20261201-a0000f
+- Status: done
 - Priority: P3
 - Owner: Unassigned
 - Source: user-request
 - Kind: defect
 - Added: 2026-12-01
 - Updated: 2026-12-02
-- Goal: 配置文件内容为 JSON null 时，CLI 和初始化向导应给出可理解的结果，避免启动时抛出属性访问异常。
-- Task: Not promoted.
-- Next action: 待排期。
-- Notes: 2026-12-02 在 `8fc9cf4` 复现。将 `digdig.config.json` 设为 `null`，`dg --help` 以退出码 1 报 `TypeError`。建议在配置读取边界验证顶层为对象，并给出包含配置路径的可理解提示。入口为 `cli/src/config.ts` 的 `readConfigFile`。
-
-## P3 · 统一初始化向导搜索引擎提示与回车行为
-
-- ID: TF-20261201-a0000f
-- Status: inbox
-- Priority: P3
-- Owner: Unassigned
-- Source: user-request
-- Kind: defect
-- Added: 2026-12-01
-- Updated: 2026-12-01
 - Goal: 再次运行 dg init 时，默认引擎和允许引擎列表的提示应清楚对应保留、清空或重设的实际行为。
 - Task: Not promoted.
-- Next action: 待排期。
+- Next action: 已通过对应验收，随本次修复 PR 交付。
 
 ## P2 · 按来源页和图片地址区分图片搜索结果
 
