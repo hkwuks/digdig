@@ -1207,6 +1207,8 @@ dg evidence-verify my-session --claim-id "cl_001" `
 
 `doc-index` 和 `doc-search` 支持对本地文档进行 BM25 全文搜索，结果直接流入会话管道：
 
+索引状态应存放在本地文件系统。使用新版本访问同一索引前，请停止旧版 digdig 进程；不同版本不会协调索引锁。索引忙时返回 `INDEX_BUSY`。
+
 ```bash
 # 索引文档（doc-search 会自动触发索引，无需单独执行此步骤）
 dg doc-index ./docs

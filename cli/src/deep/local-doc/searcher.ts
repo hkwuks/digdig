@@ -11,9 +11,8 @@ import { pathToFileURL } from 'url';
 import { count, search as oramaSearch } from '@orama/orama';
 import { distance as levenshtein } from 'fastest-levenshtein';
 import {
-  getIndexMeta,
   hasIndex,
-  loadIndex,
+  loadIndexSnapshot,
   refreshIndex,
   refreshIndexIfStale,
 } from './indexer.js';
@@ -111,19 +110,20 @@ export async function docSearch(opts: DocSearchOptions): Promise<DocSearchResult
   }
 
   // Load index
-  const meta = getIndexMeta(absPath);
-  const partial = meta?.partial ?? false;
-  const indexedAt = meta?.indexedAt ?? null;
-  const freshness = stale ? 'stale' : partial ? 'partial' : 'fresh';
   let db: any;
+  let meta;
   try {
-    db = await loadIndex(absPath);
-  } catch {
+    ({ db, meta } = await loadIndexSnapshot(absPath));
+  } catch (error) {
+    if ((error as { code?: string }).code === 'INDEX_BUSY') throw error;
     throw Object.assign(
       new Error('Failed to load search index. Try re-indexing with doc-index.'),
       { code: 'INDEX_LOAD_ERROR' }
     );
   }
+  const partial = meta?.partial ?? false;
+  const indexedAt = meta?.indexedAt ?? null;
+  const freshness = stale ? 'stale' : partial ? 'partial' : 'fresh';
 
   // Determine boost
   const boost = opts.boost || DEFAULT_BOOST;

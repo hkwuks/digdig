@@ -36,7 +36,7 @@ export async function runDocIndex(options: DocIndexOptions): Promise<number> {
     const message = err instanceof Error ? err.message : String(err);
     const code = (err as { code?: string }).code;
     const envelope = createErrorEnvelope(
-      code === 'NO_INDEXABLE_FILES' ? 'NO_INDEXABLE_FILES' : code === 'PATH_NOT_FOUND' ? 'PATH_NOT_FOUND' : 'INDEX_FAILED',
+      code === 'INDEX_BUSY' ? 'INDEX_BUSY' : code === 'NO_INDEXABLE_FILES' ? 'NO_INDEXABLE_FILES' : code === 'PATH_NOT_FOUND' ? 'PATH_NOT_FOUND' : 'INDEX_FAILED',
       message,
       {
         hint: code === 'NO_INDEXABLE_FILES'
