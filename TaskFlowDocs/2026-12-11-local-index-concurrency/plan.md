@@ -100,6 +100,7 @@
 Windows：npm run build 通过；npx tsc --noEmit 通过；定向测试 2 文件 53 项通过；全量测试 82 文件 932 项通过（共享读取调整后已复测）。Docker 和 WSL 不可用，Linux 待 CI。原有 stale 测试只替换制造锁竞争的夹具，行为断言保持不变。
 
 ## Change Log
+- 2026-12-12 reopen — retrieved achieved task `2026-12-11-local-index-concurrency` for new work; re-approval required before core changes
 
 - v1：登记用户已同意的两项范围和工作区。
 - v1：复现旧锁按年龄清除；发现单锁阻挡旧快照后调整为构建锁与快照读写锁，保留既有回退行为。
