@@ -3,7 +3,7 @@ name: Publish
 # Publishing hangs off the tag, not off `main`. Bump the package and lockfile
 # with `npm version --no-git-tag-version`, then explicitly tag the main commit.
 # After npm publication succeeds, create the matching GitHub Release as required
-# by CONTRIBUTING.md.
+# by RELEASE.md.
 on:
   push:
     tags: ['v*']
@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Node 24 rather than the package's own floor (engines.node >= 18):
+      # Node 24 satisfies the package's own floor (engines.node >= 24.15.0):
       # trusted publishing needs Node >= 22.14 and npm CLI >= 11.5.1, and this
       # is the runner's runtime, not a claim about what the package requires.
       #
