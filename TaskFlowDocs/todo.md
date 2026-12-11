@@ -1356,11 +1356,10 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## P1：本地文档显式索引与自动刷新共用并发保护：doc-index 绕
 
 - ID: TF-20261211-b70057
-- Status: promoted
+- Status: done
 - Goal: P1：本地文档显式索引与自动刷新共用并发保护：doc-index 绕过 refreshIndex 锁，可能并发写入同一索引和元数据。检查 cli/src/commands/doc-index.ts 与 cli/src/deep/local-doc/indexer.ts，并增加跨进程验证；尚未复现。
-- Task: `TaskFlowDocs/2026-12-11-local-index-concurrency/`
-- Next action: Re-approve the new Task version before core changes.
-- Updated: 2026-12-12
+- Task: `TaskFlowDocs/achieved/2026-12-11-local-index-concurrency/`
+- Next action: None — completed and archived.
 
 ## P2：本地文档索引锁不得仅按十分钟时间判定失效：cli/src/deep
 

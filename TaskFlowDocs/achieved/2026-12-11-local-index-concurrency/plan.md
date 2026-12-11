@@ -1,5 +1,5 @@
 # Plan — 本地文档索引并发安全
-> Task version: v1
+> Task version: v2
 > Status: completed
 
 ## Spec Pointers
@@ -32,7 +32,7 @@
 ## Plan Review
 
 - Verdict: sound
-- Coverage: A1、A2 由步骤 1、2、3 覆盖；A3 由步骤 1、2、3 覆盖；A4 由步骤 3 覆盖。
+- Coverage: A1、A2 由步骤 1、2、3 覆盖；A3 由步骤 1、2、3 覆盖；A4 由步骤 3、4 覆盖；A5 由步骤 4 覆盖。
 - Verifiability: 跨进程竞争、终止恢复、读取一致性测试逐条验证行为；构建及相关测试验证回归。
 - Layer ownership: 索引层承担并发及一致性契约；仅在契约改变时更新旧测试，不通过削弱断言通过检查。
 
@@ -40,8 +40,8 @@
 
 - Status: approved
 - Approved by: user
-- Approved at: 2026-12-11 23:10 +0800
-- Approved version: v1
+- Approved at: 2026-12-12 00:03 +0800
+- Approved version: v2
 - Approved scope: PRD / Spec / Plan
 
 ## Steps
@@ -85,11 +85,29 @@
 - Rollback: 不撤销用户文件；必要时回退本任务提交。
 - Status: done
 
+### Step 4 — 修复元数据中断恢复
+
+- Goal: 中断写入时保留上一份完整元数据及自定义扩展名。
+- Dependencies: Step 1–3。
+- Files: `cli/src/deep/local-doc/indexer.ts` 和相关测试。
+- Implementation checklist:
+  - [x] 故障注入测试先失败：旧元数据被截断。
+  - [x] 同目录临时文件加原子替换，故障注入后保留旧 `.log` 配置并成功重建。
+  - [x] 构建、类型检查与 Windows 全量 83 文件 933 测试通过。
+- Acceptance: A5 成立且 A1–A4 无回归。
+- Verification: 故障注入测试、自定义 `.log` 重建、构建和全量测试；Linux 交 CI。
+- Rollback: 恢复此步骤的代码和测试，不删除已有索引。
+- Status: done
+
 ## Checkpoints
 
 复现后、实现后分别核查证据。
 
 ## Verification / Review
+
+- 2026-12-12 Step 4: 故障注入先失败后通过；Windows 构建、类型检查和 933 项测试通过
+
+- 2026-12-12 v2：新增故障注入测试先失败、修复后通过；`npm run build`、`npx tsc --noEmit`、`npm test`（83 文件 933 项）通过。Linux CI 将在推送后运行。
 
 - 2026-12-11 Step 3: Windows: build、tsc、82 文件 932 测试通过；Linux CI 待验证
 
@@ -97,9 +115,12 @@
 
 - 2026-12-11 Step 1: 基线旧锁被清除；Windows SQLite 跨进程互斥及退出释放通过
 
+v1 已完成步骤 1–3 的证据仍有效，详见以下测试结果；v2 Step 4 将复测回归。
+
 Windows：npm run build 通过；npx tsc --noEmit 通过；定向测试 2 文件 53 项通过；全量测试 82 文件 932 项通过（共享读取调整后已复测）。Docker 和 WSL 不可用，Linux 待 CI。原有 stale 测试只替换制造锁竞争的夹具，行为断言保持不变。
 
 ## Change Log
+- v2：用户要求修复复查发现的元数据中断问题，采用同目录临时文件替换。
 - 2026-12-12 reopen — retrieved achieved task `2026-12-11-local-index-concurrency` for new work; re-approval required before core changes
 
 - v1：登记用户已同意的两项范围和工作区。
@@ -108,6 +129,43 @@ Windows：npm run build 通过；npx tsc --noEmit 通过；定向测试 2 文件
 ## Follow-ups
 
 会话删除并发及网络文件系统不在本任务。
+
+## Version Inheritance
+
+- prd.md:5 | retained | prd.md#Goal
+- prd.md:16 | retained | prd.md#Requirements
+- prd.md:18 | retained | prd.md#Requirements
+- prd.md:19 | retained | prd.md#Requirements
+- prd.md:20 | retained | prd.md#Requirements
+- prd.md:21 | retained | prd.md#Requirements
+- prd.md:23 | retained | prd.md#Acceptance Criteria
+- prd.md:25 | retained | prd.md#Acceptance Criteria
+- prd.md:26 | retained | prd.md#Acceptance Criteria
+- prd.md:27 | retained | prd.md#Acceptance Criteria
+- prd.md:28 | retained | prd.md#Acceptance Criteria
+- prd.md:38 | retained | prd.md#In Scope
+- prd.md:42 | retained | prd.md#Out of Scope
+- prd.md:46 | retained | prd.md#Risks / Deferred Items
+- spec.md:4 | retained | spec.md#Objective and Success Criteria
+- spec.md:8 | retained | spec.md#Architecture Boundaries and Responsibilities
+- spec.md:12 | retained | spec.md#Project Structure / Affected Files
+- spec.md:16 | revised | spec.md#Interfaces, Data Flow, and Contracts | 增加元数据原子替换以保留自定义扩展名。
+- spec.md:20 | retained | spec.md#Invariants and Compatibility
+- spec.md:24 | retained | spec.md#Validation and Error Semantics
+- spec.md:28 | retained | spec.md#Code and Test Constraints
+- spec.md:32 | retained | spec.md#Design Decisions and Alternatives
+- plan.md:49 | retained | plan.md#Verification / Review
+- plan.md:55 | retained | plan.md#Verification / Review
+- plan.md:56 | retained | plan.md#Verification / Review
+- plan.md:57 | retained | plan.md#Verification / Review
+- plan.md:62 | retained | plan.md#Verification / Review
+- plan.md:68 | retained | plan.md#Verification / Review
+- plan.md:69 | retained | plan.md#Verification / Review
+- plan.md:70 | retained | plan.md#Verification / Review
+- plan.md:75 | retained | plan.md#Verification / Review
+- plan.md:81 | retained | plan.md#Verification / Review
+- plan.md:82 | retained | plan.md#Verification / Review
+- plan.md:83 | retained | plan.md#Verification / Review
 
 ## Version History
 
