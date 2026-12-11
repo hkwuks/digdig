@@ -5,7 +5,7 @@
  * a client that gives up first turns a healthy server into a `NETWORK_ERROR`,
  * and the user has no way to tell the two apart. Pinning the value alone would
  * not catch a half-fix, so the assertions read the shipped artifacts — the
- * config module, the init module, the example file and the three READMEs —
+ * config module, the init module, the example file and the two READMEs —
  * rather than a constant copied into the test.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -95,7 +95,6 @@ describe('documented timeout default', () => {
     it.each([
         ['README.md', /`timeout` \| Request timeout in ms \| `(\d+)`/],
         ['README.zh-CN.md', /`timeout` \| 请求超时时间（毫秒） \| `(\d+)`/],
-        ['cli/README.md', /`timeout` \| Request timeout in ms \| `(\d+)`/],
     ])('%s publishes 25000 in its configuration field table', (file, pattern) => {
         const source = readFileSync(new URL(file, repo), 'utf8');
         const match = source.match(pattern);
@@ -106,7 +105,6 @@ describe('documented timeout default', () => {
     it.each([
         ['README.md', '`"timeout": 10000`'],
         ['README.zh-CN.md', '`"timeout": 10000`'],
-        ['cli/README.md', '`"timeout": 10000`'],
     ])('%s publishes 25000 in its config example', (file, stale) => {
         const source = readFileSync(new URL(file, repo), 'utf8');
         expect(source).not.toContain(stale);

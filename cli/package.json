@@ -28,6 +28,7 @@
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node -e \"try{for (const f of ['dist/index.js','dist/sxng.js']) require('fs').chmodSync(f,0o755)}catch(e){}\"",
     "dev": "tsc --watch",
     "start": "node dist/index.js",
+    "prepack": "node -e \"require('fs').copyFileSync('../README.md', 'README.md')\"",
     "prepublishOnly": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest",

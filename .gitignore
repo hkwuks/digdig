@@ -2,3 +2,4 @@
 digdig.config.json
 .sxng/
 __pycache__/
+/cli/README.md
