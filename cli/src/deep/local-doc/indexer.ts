@@ -6,7 +6,7 @@
  * on subsequent searches.
  */
 
-import { existsSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'fs';
+import { existsSync, mkdirSync, writeFileSync, readFileSync, renameSync, rmSync } from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import { execFileSync } from 'child_process';
 import { resolve, join, relative, extname, isAbsolute, sep } from 'path';
@@ -214,7 +214,13 @@ async function persistIndex(
     const marker = join(indexPath, '.updating');
     writeFileSync(marker, 'incomplete', 'utf-8');
     writeFileSync(join(indexPath, 'index.json'), json, 'utf-8');
-    writeFileSync(join(indexPath, 'meta.json'), JSON.stringify(meta, null, 2), 'utf-8');
+    const metaTemp = join(indexPath, 'meta.json.tmp');
+    try {
+      writeFileSync(metaTemp, JSON.stringify(meta, null, 2), 'utf-8');
+      renameSync(metaTemp, join(indexPath, 'meta.json'));
+    } finally {
+      try { rmSync(metaTemp, { force: true }); } catch { /* next rebuild can overwrite it */ }
+    }
     rmSync(marker);
   }, '.snapshot-lock.sqlite', 'publish');
   return { indexPath, meta };
