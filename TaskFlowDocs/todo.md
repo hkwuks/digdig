@@ -1482,3 +1482,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 修正提取空输入和响应超限时的 CLI 回执
 - Task: `TaskFlowDocs/achieved/2026-12-12-extract-receipts/`
 - Next action: None — completed and archived.
+
+## 会话批量提取应跳过已标为不可重试的页面，并保留显式 URL
+
+- ID: TF-20261212-6de0ae
+- Status: done
+- Goal: 会话批量提取应跳过已标为不可重试的页面，并保留显式 URL 重试入口
+- Task: `TaskFlowDocs/achieved/2026-12-12-session-extract-retry/`
+- Next action: None — completed and archived.

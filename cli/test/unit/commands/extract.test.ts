@@ -100,6 +100,44 @@ describe('runExtract', () => {
     expect(loadSessionResults(sessionDir).find(result => result.url.endsWith('/pending'))).toMatchObject({ content: 'Short.', contentType: 'extracted' });
   });
 
+  it('skips non-retryable results in later session batches while allowing an explicit retry', async () => {
+    initSessionDir(sessionDir);
+    const oversized = 'https://example.com/oversized';
+    const unavailable = 'https://example.com/unavailable';
+    appendSessionResults(sessionDir, [
+      { url: oversized, title: 'Oversized page' },
+      { url: unavailable, title: 'Temporarily unavailable page' },
+    ]);
+    const emptyBody = { title: '', content: '', excerpt: '', length: 0, extractedAt: 1 };
+    const extractedBody = { ...emptyBody, content: 'Recovered', length: 9 };
+    const extractBatch = vi.fn()
+      .mockResolvedValueOnce([
+        { ...emptyBody, url: oversized, error: 'Response too large', retryable: false },
+        { ...emptyBody, url: unavailable, error: 'Temporary failure' },
+      ])
+      .mockResolvedValueOnce([{ ...extractedBody, url: unavailable }])
+      .mockResolvedValueOnce([{ ...extractedBody, url: oversized }]);
+    const extractor = { extractBatch } as unknown as ContentExtractor;
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    expect(await runExtract(extractor, { session: sessionDir })).toBe(1);
+    expect(extractBatch).toHaveBeenNthCalledWith(1, [oversized, unavailable]);
+    expect(loadSessionResults(sessionDir).find(result => result.url === oversized)?.lastFailure?.retryable).toBe(false);
+
+    expect(await runExtract(extractor, { session: sessionDir })).toBe(0);
+    expect(extractBatch).toHaveBeenNthCalledWith(2, [unavailable]);
+
+    expect(await runExtract(extractor, { session: sessionDir })).toBe(1);
+    expect(extractBatch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(log.mock.lastCall![0]).error.code).toBe('NO_URLS');
+
+    expect(await runExtract(extractor, { session: sessionDir, urls: [oversized] })).toBe(0);
+    expect(extractBatch).toHaveBeenNthCalledWith(3, [oversized]);
+    expect(loadSessionResults(sessionDir).find(result => result.url === oversized)).toMatchObject({
+      contentType: 'extracted', content: 'Recovered',
+    });
+  });
+
   it('returns a retryable error with the Jina retry schedule', async () => {
     const extractor = { extractBatch: vi.fn().mockResolvedValue([{
       url: 'https://example.com/article', title: '', content: '', excerpt: '', length: 0, extractedAt: 1,
