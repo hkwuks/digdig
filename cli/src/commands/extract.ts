@@ -90,7 +90,13 @@ async function runExtractBatch(extractor: ContentExtractor, urls: string[], sess
 
     const started = Date.now();
     feedbackLog('extract_batch', 'start', { count: urls.length });
-    const responses = await extractor.extractBatch(urls);
+    const results = await extractor.extractBatch(urls);
+    const responses: ExtractedContent[] = [];
+    const deferred: string[] = [];
+    for (const result of results) {
+        if ('deferred' in result) deferred.push(result.url);
+        else responses.push(result);
+    }
     feedbackLog('extract_batch', 'ok', { durationMs: Date.now() - started, count: responses.length });
     for (const response of responses) {
         const provider = response.method ?? 'unknown';
@@ -103,29 +109,35 @@ async function runExtractBatch(extractor: ContentExtractor, urls: string[], sess
         const failure = failureFrom(response) ?? (retained.has(resultUrlKey(response)) ? undefined : { code: 'tool' as const, message: 'Duplicate extracted body' });
         return failure ? { url: response.url, failure } : { ...response, extractor: response.method ?? 'unknown' };
     });
-    const responded = new Set(responses.map(response => resultUrlKey(response)));
+    const returned = new Set(results.map(result => resultUrlKey(result)));
     for (const url of urls) {
-        if (!responded.has(resultUrlKey({ url }))) outcomes.push({ url, failure: { code: 'tool', message: 'Extractor returned no result' } });
+        if (!returned.has(resultUrlKey({ url }))) outcomes.push({ url, failure: { code: 'tool', message: 'Extractor returned no result' } });
     }
     const session = sessionDir ? recordExtractionOutcome(sessionDir, outcomes, pendingIds) : undefined;
     const failures = outcomes.filter((outcome): outcome is { url: string; failure: ResultFailure } => 'failure' in outcome);
     const failed = failures.map(outcome => outcome.url);
-    const rateLimited = failures.find(outcome => outcome.failure.rateLimited && outcome.failure.retryAfterMs !== undefined)
-        ?? failures.find(outcome => outcome.failure.rateLimited);
-    const stats = { total: urls.length, success: extracted.length, failed: failed.length };
+    let rateLimited: ResultFailure | undefined;
+    for (const { failure } of failures) {
+        if (failure.rateLimited && (!rateLimited || (failure.retryAt ?? -1) > (rateLimited.retryAt ?? -1))) rateLimited = failure;
+    }
+    const stats = {
+        total: urls.length, success: extracted.length, failed: failed.length,
+        ...(deferred.length ? { deferred: deferred.length } : {}),
+    };
     if (rateLimited && extracted.length === 0) {
         console.log(JSON.stringify(createErrorEnvelope(
             'JINA_RATE_LIMITED',
-            rateLimited.failure.message,
+            rateLimited.message,
             {
                 retryable: true,
                 details: {
                     failed,
+                    ...(deferred.length ? { deferred } : {}),
                     failureDetails: failures,
                     stats,
                     session,
-                    retryAfterMs: rateLimited.failure.retryAfterMs,
-                    retryAt: rateLimited.failure.retryAt,
+                    retryAfterMs: rateLimited.retryAfterMs,
+                    retryAt: rateLimited.retryAt,
                 },
             },
         ), null, 2));
@@ -141,11 +153,12 @@ async function runExtractBatch(extractor: ContentExtractor, urls: string[], sess
     console.log(JSON.stringify(createSuccessEnvelope({
         extracted,
         failed,
+        ...(deferred.length ? { deferred } : {}),
         failureDetails: failures,
         skipped: [],
         stats,
         ...(session ? { session } : {}),
-        ...(rateLimited ? { rateLimit: { retryAfterMs: rateLimited.failure.retryAfterMs, retryAt: rateLimited.failure.retryAt } } : {}),
+        ...(rateLimited ? { rateLimit: { retryAfterMs: rateLimited.retryAfterMs, retryAt: rateLimited.retryAt } } : {}),
     }), null, 2));
     return 0;
 }

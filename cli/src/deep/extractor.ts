@@ -112,6 +112,17 @@ export interface ExtractedContent {
     method?: 'defuddle' | 'obscura' | 'jina' | ExternalProvider;
 }
 
+interface DeferredExtraction {
+    url: string;
+    deferred: true;
+}
+
+type BatchExtraction = ExtractedContent | DeferredExtraction;
+
+interface JinaBatchState {
+    rateLimited: boolean;
+}
+
 let obscuraInstall: Promise<string | null> | undefined;
 
 async function findObscura(path?: string): Promise<string | null> {
@@ -303,10 +314,13 @@ function parseRetryHttpDate(header: string, now: number): number {
 
 async function jinaExtract(
     url: string,
-    options: { timeoutMs: number; apiKey?: string }
-): Promise<ExtractedContent | null> {
+    options: { timeoutMs: number; apiKey?: string },
+    batch?: JinaBatchState
+): Promise<BatchExtraction | null> {
+    if (batch?.rateLimited) return { url, deferred: true };
     const slot = jinaAcquireSlot();
     if (!slot.ok) {
+        if (batch) batch.rateLimited = true;
         return {
             title: '', content: '', excerpt: '', url, length: 0, extractedAt: Date.now(), method: 'jina',
             error: 'Jina Reader rate limit reached', rateLimited: true, retryAfterMs: slot.retryAfterMs, retryAt: slot.retryAt,
@@ -324,7 +338,9 @@ async function jinaExtract(
         });
 
         if (!response.ok) {
-            const rateLimit = response.status === 429
+            const limited = response.status === 429;
+            if (limited && batch) batch.rateLimited = true;
+            const rateLimit = limited
                 ? { rateLimited: true, ...jinaRetrySchedule(response.headers.get('retry-after')) }
                 : {};
             return {
@@ -390,12 +406,15 @@ export class ContentExtractor {
         this.externalKeys = options?.externalKeys ?? {};
     }
 
-    async extract(url: string): Promise<ExtractedContent> {
+    extract(url: string): Promise<ExtractedContent>;
+    extract(url: string, batch: JinaBatchState): Promise<BatchExtraction>;
+    async extract(url: string, batch?: JinaBatchState): Promise<BatchExtraction> {
         if (this.useJina) {
             if (!await isPublicTarget(url)) return { title: '', content: '', excerpt: '', url, length: 0, extractedAt: Date.now(), error: 'Jina requires a public HTTP(S) URL' };
             const started = Date.now();
             feedbackLog('extract_method', 'start', { provider: 'jina' });
-            const jinaResult = await jinaExtract(url, { timeoutMs: this.timeoutMs, apiKey: this.jinaApiKey });
+            const jinaResult = await jinaExtract(url, { timeoutMs: this.timeoutMs, apiKey: this.jinaApiKey }, batch);
+            if (jinaResult && 'deferred' in jinaResult) return jinaResult;
             feedbackLog('extract_method', jinaResult && !jinaResult.error ? 'ok' : 'error', { provider: 'jina', durationMs: Date.now() - started });
             if (jinaResult) return jinaResult;
             return {
@@ -500,7 +519,8 @@ export class ContentExtractor {
         if (this.jinaApiKey && (!contentType || contentType === 'application/pdf' || contentType === 'application/msword' || contentType.startsWith('application/vnd.ms-') || contentType.startsWith('application/vnd.openxmlformats-officedocument.'))) {
             const started = Date.now();
             feedbackLog('extract_method', 'start', { provider: 'jina' });
-            const jina = await jinaExtract(url, { timeoutMs: this.timeoutMs, apiKey: this.jinaApiKey });
+            const jina = await jinaExtract(url, { timeoutMs: this.timeoutMs, apiKey: this.jinaApiKey }, batch);
+            if (jina && 'deferred' in jina) return jina;
             feedbackLog('extract_method', jina && !jina.error ? 'ok' : 'error', { provider: 'jina', durationMs: Date.now() - started });
             if (jina && !jina.error && jina.content.length > result.content.length) return jina;
             if (jina?.rateLimited) return jina;
@@ -563,11 +583,15 @@ export class ContentExtractor {
         return defuddleExtract(html, url);
     }
 
-    async extractBatch(urls: string[]): Promise<ExtractedContent[]> {
-        const results: ExtractedContent[] = [];
+    async extractBatch(urls: string[]): Promise<BatchExtraction[]> {
+        const results: BatchExtraction[] = [];
+        const jinaBatch: JinaBatchState = { rateLimited: false };
         for (let i = 0; i < urls.length; i += this.concurrency) {
+            if (this.useJina && jinaBatch.rateLimited) {
+                return [...results, ...urls.slice(i).map(url => ({ url, deferred: true as const }))];
+            }
             const batch = urls.slice(i, i + this.concurrency);
-            const batchResults = await Promise.all(batch.map(u => this.extract(u)));
+            const batchResults = await Promise.all(batch.map(url => this.extract(url, jinaBatch)));
             results.push(...batchResults);
         }
         return results;
