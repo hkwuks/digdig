@@ -4,6 +4,7 @@ import { feedbackLog, feedbackError } from '../feedback-log.js';
 import { ContentExtractor, ExtractedContent } from '../deep/extractor.js';
 import { createErrorEnvelope, createSuccessEnvelope } from '../protocol.js';
 import { SessionStateError } from '../deep/session-lock.js';
+import { withSessionContext } from '../deep/session-use.js';
 import { getPendingExtractionResults, loadSessionResults, recordExtractionOutcome, resolveSessionPath } from '../deep/session.js';
 import { dedupe, pageUrlKey, resultUrlKey } from '../deep/dedupe.js';
 
@@ -134,6 +135,10 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
 }
 
 export async function runExtract(extractor: ContentExtractor, options: ExtractOptions): Promise<number> {
+    return withSessionContext(() => runExtractProtected(extractor, options));
+}
+
+async function runExtractProtected(extractor: ContentExtractor, options: ExtractOptions): Promise<number> {
     const started = Date.now();
     feedbackLog('extract', 'start');
     try {

@@ -1374,3 +1374,25 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: P2：本地文档索引锁不得仅按十分钟时间判定失效：cli/src/deep/local-doc/indexer.ts 可能移除仍运行的长任务的锁；核实并发风险并增加长任务覆盖。
 - Task: Not promoted.
 - Next action: 用户已验收；Linux CI 将随草稿 PR 验证。
+
+## P1：会话删除与并发读写协调：按名称或 --older 删除时可能与
+
+- ID: TF-20261211-6c4871
+- Status: done
+- Goal: P1：会话删除与并发读写协调：按名称或 --older 删除时可能与正在使用会话的进程竞争，导致写入失败或数据丢失。检查 cli/src/commands/session.ts，设计跨进程独占保护并验证占用时拒绝删除；当前为代码审查发现，尚未并发复现。
+- Task: `TaskFlowDocs/achieved/2026-12-12-reliability/`
+- Next action: None — completed and archived.
+
+## P1：限制网页响应读取时的内存占用：cli/src/deep/extractor.ts 在
+
+- ID: TF-20261211-21633c
+- Status: done
+- Priority: P1
+- Owner: Unknown
+- Source: 2026-12-11 审计，用户要求登记
+- Kind: defect
+- Added: 2026-12-11
+- Updated: 2026-12-12
+- Goal: P1：限制网页响应读取时的内存占用：cli/src/deep/extractor.ts 在无 Content-Length 时先读取完整响应再检查大小；改为读取时按字节限制，验证超大流提前停止。
+- Task: Not promoted.
+- Next action: 用户已验收；Linux CI 待验证。

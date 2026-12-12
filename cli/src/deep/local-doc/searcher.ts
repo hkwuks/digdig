@@ -10,6 +10,7 @@ import { resolve } from 'path';
 import { pathToFileURL } from 'url';
 import { count, search as oramaSearch } from '@orama/orama';
 import { distance as levenshtein } from 'fastest-levenshtein';
+import { withSessionContext } from '../session-use.js';
 import {
   hasIndex,
   loadIndexSnapshot,
@@ -66,6 +67,13 @@ function parseBoost(raw: string): Record<string, number> {
  * Auto-indexes the path if not already indexed.
  */
 export async function docSearch(opts: DocSearchOptions): Promise<DocSearchResult> {
+  return withSessionContext(() => {
+    if (opts.session !== 'new') resolveSessionPath(opts.session);
+    return docSearchProtected(opts);
+  });
+}
+
+async function docSearchProtected(opts: DocSearchOptions): Promise<DocSearchResult> {
   const { query, topK } = opts;
   const absPath = resolve(opts.path);
 

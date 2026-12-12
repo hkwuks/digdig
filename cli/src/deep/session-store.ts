@@ -1,13 +1,20 @@
-import { resolve } from 'path';
+import { dirname, resolve } from 'path';
+import { mkdirSync } from 'fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { openSessionStore } from './session-migrate.js';
 import { withTransaction } from './session-db.js';
 import { classifySqliteError } from './session-lock.js';
+import { withSessionUse } from './session-use.js';
 
 const active = new Map<string, DatabaseSync>();
 
 /** Run a complete session mutation in one transaction, including nested store operations. */
 export function withSessionWrite<T>(sessionDir: string, action: (db: DatabaseSync) => T): T {
+    mkdirSync(dirname(resolve(sessionDir)), { recursive: true });
+    return withSessionUse(sessionDir, () => writeSession(sessionDir, action));
+}
+
+function writeSession<T>(sessionDir: string, action: (db: DatabaseSync) => T): T {
     const key = resolve(sessionDir);
     const existing = active.get(key);
     if (existing) return action(existing);
@@ -23,6 +30,10 @@ export function withSessionWrite<T>(sessionDir: string, action: (db: DatabaseSyn
 
 /** Read a consistent session snapshot without creating a missing session. */
 export function withSessionRead<T>(sessionDir: string, action: (db: DatabaseSync) => T): T | undefined {
+    return withSessionUse(sessionDir, () => readSession(sessionDir, action), true);
+}
+
+function readSession<T>(sessionDir: string, action: (db: DatabaseSync) => T): T | undefined {
     const key = resolve(sessionDir);
     const existing = active.get(key);
     if (existing) return action(existing);

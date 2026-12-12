@@ -8,6 +8,7 @@ import { createErrorEnvelope, createSuccessEnvelope } from '../protocol.js';
 import { resolveStatePath } from '../legacy.js';
 import { withSessionRead } from '../deep/session-store.js';
 import { SessionStateError } from '../deep/session-lock.js';
+import { withSessionDelete } from '../deep/session-use.js';
 import { loadSessionGraph } from '../deep/session.js';
 
 export interface SessionMeta {
@@ -122,44 +123,31 @@ export async function runSessionDelete(names: string[], olderInput?: string, roo
         return 1;
     }
 
-    if (olderHours !== undefined) {
-        // Delete sessions older than N hours
-        const sessions = listSessions(root);
-        const now = Date.now();
-        const maxAgeMs = olderHours * 3600 * 1000;
-        let deleted = 0;
-        const deletedNames: string[] = [];
-
-        for (const s of sessions) {
-            const updatedAt = s.meta?.updatedAt || s.meta?.createdAt || 0;
-            if (updatedAt > 0 && (now - updatedAt) > maxAgeMs) {
-                rmSync(s.path, { recursive: true, force: true });
-                deleted++;
-                deletedNames.push(s.name);
-            }
-        }
-
-        const envelope = createSuccessEnvelope({
-            deleted,
-            deletedNames,
-            remaining: sessions.length - deleted,
-            olderHours,
-        });
-        console.log(JSON.stringify(envelope, null, 2));
-        return 0;
-    }
-
-    // Delete specific sessions by name
-    if (names.length === 0) {
+    if (olderHours === undefined && names.length === 0) {
         const envelope = createSuccessEnvelope({ deleted: 0, notFound: [] });
         console.log(JSON.stringify(envelope, null, 2));
         return 0;
     }
 
-    let deleted = 0;
+    let candidates = names;
+    if (olderHours !== undefined) {
+        try {
+            candidates = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'ENOENT') candidates = [];
+            else {
+                console.log(JSON.stringify(createErrorEnvelope('SESSION_STORAGE_ERROR', error instanceof Error ? error.message : String(error)), null, 2));
+                return 1;
+            }
+        }
+    }
+
+    const deletedNames: string[] = [];
+    const busyNames: string[] = [];
+    const failures: Array<{ name: string; message: string }> = [];
     const notFound: string[] = [];
 
-    for (const name of names) {
+    for (const name of candidates) {
         // Delete only sessions named directly under the configured root.
         if (!name || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
             notFound.push(name);
@@ -168,18 +156,39 @@ export async function runSessionDelete(names: string[], olderInput?: string, roo
 
         const sessionDir = join(root, name);
         try {
-            if (statSync(sessionDir).isDirectory()) {
-                rmSync(sessionDir, { recursive: true, force: true });
-                deleted++;
-            } else {
-                notFound.push(name);
+            if (olderHours !== undefined) {
+                const meta = loadSessionMeta(sessionDir);
+                const updatedAt = meta?.updatedAt || meta?.createdAt || 0;
+                if (!updatedAt || Date.now() - updatedAt <= olderHours * 3600 * 1000) continue;
             }
-        } catch {
-            notFound.push(name);
+            withSessionDelete(sessionDir, () => {
+                if (!statSync(sessionDir).isDirectory()) {
+                    notFound.push(name);
+                    return;
+                }
+                if (olderHours !== undefined) {
+                    const meta = loadSessionMeta(sessionDir);
+                    const updatedAt = meta?.updatedAt || meta?.createdAt || 0;
+                    if (!updatedAt || Date.now() - updatedAt <= olderHours * 3600 * 1000) return;
+                }
+                rmSync(sessionDir, { recursive: true, force: true });
+                deletedNames.push(name);
+            });
+        } catch (error) {
+            if (error instanceof SessionStateError && error.code === 'SESSION_BUSY') busyNames.push(name);
+            else if ((error as NodeJS.ErrnoException).code === 'ENOENT') notFound.push(name);
+            else failures.push({ name, message: error instanceof Error ? error.message : String(error) });
         }
     }
 
-    const envelope = createSuccessEnvelope({ deleted, notFound });
+    const details = {
+        deleted: deletedNames.length, deletedNames, notFound, busyNames, failures,
+        ...(olderHours !== undefined ? { olderHours, remaining: candidates.length - deletedNames.length } : {}),
+    };
+    const envelope = busyNames.length || failures.length
+        ? createErrorEnvelope(failures.length ? 'SESSION_STORAGE_ERROR' : 'SESSION_BUSY',
+            'Some sessions could not be deleted', { retryable: failures.length === 0, details })
+        : createSuccessEnvelope(details);
     console.log(JSON.stringify(envelope, null, 2));
-    return notFound.length > 0 ? 1 : 0;
+    return notFound.length || busyNames.length || failures.length ? 1 : 0;
 }

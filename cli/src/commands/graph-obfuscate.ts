@@ -17,6 +17,7 @@ import { createSuccessEnvelope, createErrorEnvelope } from '../protocol.js';
 import { loadSessionGraph, mutateSessionGraph, visibleSessionGraph } from '../deep/session.js';
 import { withSessionRead } from '../deep/session-store.js';
 import { resolveGraphInput } from './graph-input.js';
+import { holdSession, withSessionContext } from '../deep/session-use.js';
 
 function loadGraph(graphFile: string): DirectedGraph<GraphNodeAttrs, GraphEdgeAttrs> | null {
     if (!existsSync(graphFile)) {
@@ -94,7 +95,12 @@ export interface GraphObfuscateOptions {
 }
 
 export async function runGraphObfuscateCommand(options: GraphObfuscateOptions): Promise<number> {
+    return withSessionContext(() => runGraphObfuscateProtected(options));
+}
+
+async function runGraphObfuscateProtected(options: GraphObfuscateOptions): Promise<number> {
     const { graphFile, sessionDir } = resolveGraphInput(options.graphFile);
+    if (sessionDir) holdSession(sessionDir);
     const exists = sessionDir
         ? Boolean(withSessionRead(sessionDir, db => db.prepare('SELECT 1 FROM graph_snapshot WHERE id = 1').get()))
         : existsSync(graphFile);

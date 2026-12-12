@@ -17,6 +17,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf-8'));
 import { SearXNGService, SearchOptions, SearchResult, SearchResponse, assertSearXNGConfig } from './service.js';
 import { SessionStateError } from './deep/session-lock.js';
+import { withSessionContext } from './deep/session-use.js';
 import { createSuccessEnvelope, createErrorEnvelope } from './protocol.js';
 import { SearchError } from './errors.js';
 import { config, EXTERNAL_PROVIDERS as KEYED_PROVIDERS } from './config.js';
@@ -922,6 +923,13 @@ function reportEmptySession(count: number): boolean {
 export function createProgram(argv: string[] = []): Command {
     const program = new Command();
 
+    program.hook('preAction', (_command, action) => {
+        if (action.name() === 'session-delete' || action.name() === 'session-list') return;
+        const index = action.registeredArguments.findIndex(argument => argument.name() === 'session');
+        const session = index >= 0 ? action.processedArgs[index] : action.optsWithGlobals().session;
+        if (typeof session === 'string' && session !== 'new') resolveSessionPath(session);
+    });
+
     program
         .name('dg')
         .description('dg (digdig) - Web Search Tool (SearXNG, Ollama, DeepSeek)')
@@ -1498,6 +1506,10 @@ function printConfigError(error: unknown): boolean {
 }
 
 export async function runCli(args: string[], service: SearXNGService): Promise<number | null> {
+    return withSessionContext(() => runCliProtected(args, service));
+}
+
+async function runCliProtected(args: string[], service: SearXNGService): Promise<number | null> {
     const program = createProgram(args);
 
     // Custom action for default command (search)

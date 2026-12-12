@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { rmSync } from 'fs';
+import { rmSync, statSync } from 'fs';
 import { runSessionDelete } from '../../src/commands/session.js';
 
-vi.mock('fs', () => ({
+vi.mock('fs', async importOriginal => ({
+    ...await importOriginal<typeof import('fs')>(),
     existsSync: vi.fn(() => false),
     readFileSync: vi.fn(() => JSON.stringify({ updatedAt: Date.now() - 7200000 })),
     readdirSync: vi.fn(() => [{ name: 'old', isDirectory: () => true }]),
@@ -42,7 +43,17 @@ describe('session deletion arguments', () => {
         const remove = vi.mocked(rmSync);
         remove.mockClear();
         vi.spyOn(console, 'log').mockImplementation(() => {});
-        expect(await runSessionDelete([], '0.5', '/mock')).toBe(0);
+        const code = await runSessionDelete([], '0.5', '/mock');
+        expect(code, JSON.stringify(vi.mocked(console.log).mock.calls)).toBe(0);
         expect(remove).toHaveBeenCalledOnce();
+    });
+
+    it('reports access errors instead of claiming the session does not exist', async () => {
+        vi.mocked(statSync).mockImplementationOnce(() => { throw Object.assign(new Error('access denied'), { code: 'EACCES' }); });
+        const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+        expect(await runSessionDelete(['old'], undefined, '/mock')).toBe(1);
+        expect(JSON.parse(String(output.mock.lastCall![0]))).toMatchObject({
+            status: 'error', error: { code: 'SESSION_STORAGE_ERROR', details: { notFound: [], failures: [{ name: 'old' }] } },
+        });
     });
 });
