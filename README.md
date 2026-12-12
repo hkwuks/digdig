@@ -826,27 +826,15 @@ The LLM should run these checks before declaring success: `docker compose ps` (S
 
 ### Obscura (Optional — for JS-heavy pages)
 
-[dg extract](#-usage) uses **Defuddle + linkedom** by default for lightweight content extraction. When a page requires JavaScript rendering (SPAs, dynamic content), enable [Obscura](https://github.com/h4ckf0r0day/obscura) as a fallback. If `--obscura` is used and the binary is absent, digdig automatically downloads the matching release asset from the official GitHub HTTPS download endpoint:
+[dg extract](#-usage) uses **Defuddle + linkedom** by default. Enable [Obscura](https://github.com/h4ckf0r0day/obscura) as a fallback for pages that require JavaScript rendering.
 
 ```bash
-# Linux x86_64
-curl -LO https://github.com/h4ckf0r0day/obscura/releases/latest/download/obscura-x86_64-linux.tar.gz
-tar xzf obscura-x86_64-linux.tar.gz
-cp obscura ~/.local/bin/
-
-# macOS Apple Silicon
-curl -LO https://github.com/h4ckf0r0day/obscura/releases/latest/download/obscura-aarch64-macos.tar.gz
-tar xzf obscura-aarch64-macos.tar.gz
-cp obscura /usr/local/bin/
-
-# Docker
-docker run -d --name obscura -p 127.0.0.1:9222:9222 h4ckf0r0day/obscura
-
-# Verify
-obscura --version
+dg extract --urls "https://example.com" --obscura
 ```
 
-No extra npm dependencies needed — Obscura is called via CLI. Auto-detected from `PATH`, `~/.local/bin/obscura`, or `/usr/local/bin/obscura`.
+On Linux and macOS (x64 or ARM64), dg can install a pinned [Obscura release](https://github.com/h4ckf0r0day/obscura/releases/tag/v0.2.9) when the fallback is needed and no local binary is available. It verifies the archive against a SHA-256 digest shipped with digdig before unpacking or running it. Successful installations are kept in versioned directories under `~/.local/share/digdig/obscura/`.
+
+dg first checks for an installed Obscura on `PATH`, at `~/.local/bin/obscura`, or at `/usr/local/bin/obscura`. Add `--obscura-path` alongside `--obscura` to select a trusted executable you manage yourself.
 
 ---
 
@@ -1272,7 +1260,6 @@ The search response includes `freshness`, `refreshed`, and `indexedAt` (Unix mil
 ### Known Limitations
 
 - Session result and graph mutations use a per-session lock plus a transaction. Claims, evidence, verdicts and reviews live in the same `session.sqlite`, so one `evidence-verify` writes all four tables in a single transaction rather than across separate files.
-- URL extraction is not an SSRF security boundary; use only trusted public URLs.
 - Local document scanning has no defined symbolic-link boundary or cycle policy.
 - Local document indexes created with the old paragraph splitter are rebuilt on the next indexed search. Evidence already saved in a session keeps its original text.
 - Index rebuilds overwrite the current persistence files; an interruption or disk failure can require re-indexing.
@@ -1282,6 +1269,10 @@ The search response includes `freshness`, `refreshed`, and `indexedAt` (Unix mil
 ## 🏗️ Architecture
 
 ### Content Extraction
+
+**URL trust and network access.** The local fetcher and optional Obscura browser can reach destinations available to the CLI, including private networks and destinations reached through redirects. Operators can extract internal pages they trust and are authorized to access. Agents should use trusted public URLs by default and require explicit authorization before fetching an internal one. External providers receive the selected URL, so keep private links and URLs containing credentials out of those requests.
+
+For services that accept URLs from other users, enforce destination policy at the network boundary. Restrict outbound access for the fetcher and browser, including redirects and subresources, to the destinations your service is permitted to reach. Run the worker without access to private services or credentials it does not need.
 
 `dg extract` uses a multi-tier extraction strategy:
 

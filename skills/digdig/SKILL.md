@@ -109,6 +109,8 @@ Try `dg -e parallel "PostgreSQL backup site:postgresql.org"` with [Parallel MCP]
 
 Extract full article content from web pages. Use `--obscura` as a fallback for JS-heavy pages. Configured compatible providers may be called automatically when local extraction yields no body. Jina is rate-limited; `--jina` explicitly selects it for a URL.
 
+Use trusted public URLs by default. Only fetch an internal URL when the user has explicitly authorized access. Keep internal links and URLs containing credentials away from external extraction providers. Local fetch and Obscura can reach destinations available to the CLI, including redirects and browser subresources. Services accepting URLs from other users must enforce outbound network policy for those workers.
+
 A batch succeeds when at least one URL is extracted; inspect `failed` and any `rateLimit` details for the remaining URLs. If every URL fails, the command returns an error and a nonzero exit status.
 
 The default local HTML fetch stops at 5 MiB of response body bytes; a size-limit error does not invoke a fallback for that URL. Session deletion skips active sessions and reports their names in `busyNames`.
