@@ -32,6 +32,12 @@ class UnsupportedHtmlTypeError extends Error {
     }
 }
 
+class ResponseTooLargeError extends Error {
+    constructor(size: number, limit: number) {
+        super(`Response too large: ${size} bytes (max ${limit})`);
+    }
+}
+
 function isNonHtmlContentType(contentType: string): boolean {
     const type = contentType.split(';', 1)[0].trim().toLowerCase();
     return type === 'application/pdf' || type === 'application/json' || type.endsWith('+json')
@@ -460,6 +466,7 @@ export class ContentExtractor {
                 error: error instanceof Error ? error.message : String(error),
             };
             if (error instanceof UnsupportedHtmlTypeError) contentType = error.contentType;
+            if (error instanceof ResponseTooLargeError) return result;
         }
 
         if (result.content.length >= MIN_CONTENT_LENGTH) return result;
@@ -539,12 +546,13 @@ export class ContentExtractor {
     }
 
     private async fetchHtml(url: string): Promise<string> {
+        const controller = new AbortController();
         const response = await fetch(url, {
             headers: {
                 'User-Agent': 'Mozilla/5.0 (compatible; SxngDeepSearch/1.0)',
                 'Accept': 'text/html,application/xhtml+xml',
             },
-            signal: AbortSignal.timeout(this.timeoutMs),
+            signal: AbortSignal.any([AbortSignal.timeout(this.timeoutMs), controller.signal]),
         });
 
         if (!response.ok) {
@@ -559,14 +567,31 @@ export class ContentExtractor {
 
         const contentLength = response.headers.get('content-length');
         if (contentLength && parseInt(contentLength, 10) > this.maxResponseBytes) {
-            throw new Error(`Response too large: ${contentLength} bytes (max ${this.maxResponseBytes})`);
+            controller.abort();
+            void response.body?.cancel().catch(() => {});
+            throw new ResponseTooLargeError(parseInt(contentLength, 10), this.maxResponseBytes);
         }
 
-        const html = await response.text();
-        if (html.length > this.maxResponseBytes) {
-            throw new Error(`Response too large: ${html.length} bytes (max ${this.maxResponseBytes})`);
+        if (!response.body) return '';
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let bytes = 0;
+        try {
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                bytes += value.byteLength;
+                if (bytes > this.maxResponseBytes) {
+                    void reader.cancel().catch(() => {});
+                    controller.abort();
+                    throw new ResponseTooLargeError(bytes, this.maxResponseBytes);
+                }
+                chunks.push(value);
+            }
+        } finally {
+            reader.releaseLock();
         }
-        return html;
+        return new TextDecoder().decode(Buffer.concat(chunks, bytes));
     }
 
     async extractFromHtml(html: string, url: string): Promise<ExtractedContent> {
