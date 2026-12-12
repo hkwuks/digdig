@@ -4,6 +4,8 @@ import { spawn, type ChildProcess } from 'child_process';
 import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
 import { runSessionDelete } from '../../src/commands/session.js';
+import { runExtract } from '../../src/commands/extract.js';
+import type { ContentExtractor } from '../../src/deep/extractor.js';
 import { appendSessionResults, initSessionDir, loadSessionResults } from '../../src/deep/session.js';
 import { withSessionWrite } from '../../src/deep/session-store.js';
 
@@ -134,6 +136,42 @@ describe('session deletion while extraction is active', () => {
         expect(await done).toBe(0);
         worker = undefined;
         expect(await runSessionDelete(['active'], undefined, root)).toBe(0);
+    }, 20000);
+
+    it('prevents competing extraction on the same session while allowing other sessions and later requests', async () => {
+        root = mkdtempSync(join(process.cwd(), '.session-delete-concurrency-'));
+        const active = join(root, 'active');
+        const other = join(root, 'other');
+        const alias = join(root, 'alias');
+        const url = 'https://example.com/article';
+        for (const session of [active, other]) {
+            initSessionDir(session);
+            appendSessionResults(session, [{ url, title: 'Article' }]);
+        }
+        symlinkSync(active, alias, process.platform === 'win32' ? 'junction' : 'dir');
+        const child = await startExtraction(active);
+        const output = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        const extractBatch = vi.fn(async (urls: string[]) => urls.map(url => ({
+            url, title: 'Article', content: 'Another extraction', excerpt: '', length: 18, extractedAt: 1,
+        })));
+        const extractor = { extractBatch } as unknown as ContentExtractor;
+        for (const options of [{ session: active }, { session: alias, urls: [url] }]) {
+            expect(await runExtract(extractor, options)).toBe(1);
+            expect(JSON.parse(String(output.mock.lastCall![0])).error).toMatchObject({
+                code: 'SESSION_BUSY', retryable: true,
+            });
+        }
+        expect(extractBatch).not.toHaveBeenCalled();
+        expect(loadSessionResults(active)[0]).toMatchObject({ contentType: 'search' });
+        expect(loadSessionResults(active)[0].failureCount).toBeUndefined();
+
+        expect(await runExtract(extractor, { session: other })).toBe(0);
+        const done = new Promise<number | null>(resolveExit => child.once('exit', resolveExit));
+        child.stdin!.end('continue\n');
+        expect(await done).toBe(0);
+        worker = undefined;
+        expect(await runExtract(extractor, { session: active, urls: [url] })).toBe(0);
+        expect(extractBatch).toHaveBeenCalledTimes(2);
     }, 20000);
 
     it('deletes idle expired sessions but reports and preserves an expired active session', async () => {

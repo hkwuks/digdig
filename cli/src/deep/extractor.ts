@@ -280,10 +280,25 @@ function jinaRetrySchedule(header: string | null): Pick<ExtractedContent, 'retry
         return Number.isSafeInteger(retryAt) ? { retryAfterMs, retryAt } : {};
     }
     if (!/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(header)) return {};
-    const date = Date.parse(header);
+    const date = parseRetryHttpDate(header, now);
     if (!Number.isFinite(date)) return {};
     const retryAt = Math.max(date, now);
     return { retryAfterMs: retryAt - now, retryAt };
+}
+
+function parseRetryHttpDate(header: string, now: number): number {
+    const rfc850 = /^[A-Za-z]+, (\d{2})-([A-Za-z]{3})-(\d{2}) (\d{2}:\d{2}:\d{2}) GMT$/.exec(header);
+    if (!rfc850) {
+        // asctime has a space after the abbreviated weekday and an implicit UTC timezone.
+        return Date.parse(/^\w{3} /.test(header) ? `${header} GMT` : header);
+    }
+
+    const [, day, month, shortYear, time] = rfc850;
+    const limit = new Date(now);
+    limit.setUTCFullYear(limit.getUTCFullYear() + 50);
+    const year = Math.floor(limit.getUTCFullYear() / 100) * 100 + Number(shortYear);
+    const date = Date.parse(`${day} ${month} ${year} ${time} GMT`);
+    return date > limit.getTime() ? Date.parse(`${day} ${month} ${year - 100} ${time} GMT`) : date;
 }
 
 async function jinaExtract(

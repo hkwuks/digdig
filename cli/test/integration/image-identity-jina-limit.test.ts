@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { config } from '../../src/config.js';
 import { runCli } from '../../src/runCli.js';
 import { runExtract } from '../../src/commands/extract.js';
@@ -142,6 +144,36 @@ it.each(['seconds', 'date', 'missing'] as const)('keeps Jina HTTP 429 retryable 
     expect(loadSessionResults(dir)[0].failureCount).toBeUndefined();
     expect(getPendingExtractionResults(dir).map(result => result.url)).toEqual([url]);
 });
+
+const retryReference = Date.UTC(2026, 11, 12, 12);
+const retryDate = Date.UTC(2026, 11, 13, 2, 45, 53);
+it.each([
+    ['IMF-fixdate', 'Sun, 13 Dec 2026 02:45:53 GMT', retryDate],
+    ['asctime', 'Sun Dec 13 02:45:53 2026', retryDate],
+    ['RFC 850', 'Sunday, 13-Dec-26 02:45:53 GMT', retryDate],
+    ['RFC 850 within 50 years', 'Friday, 13-Dec-75 02:45:53 GMT', Date.UTC(2075, 11, 13, 2, 45, 53)],
+    ['RFC 850 beyond 50 years', 'Sunday, 13-Dec-76 02:45:53 GMT', retryReference],
+])('interprets Retry-After %s in UTC on a non-UTC machine', (_format, header, retryAt) => {
+    const url = 'https://93.184.216.34/article';
+    const cliUrl = pathToFileURL(resolve('dist/runCli.js')).href;
+    const program = `
+        import { runCli } from ${JSON.stringify(cliUrl)};
+        Date.now = () => ${retryReference};
+        if (new Date(Date.now()).getTimezoneOffset() !== -480) throw Error('Expected UTC+8 timezone');
+        globalThis.fetch = async () => new Response('', { status: 429, headers: { 'Retry-After': ${JSON.stringify(header)} } });
+        await runCli(['extract', '--urls', ${JSON.stringify(url)}, '--jina'], {});
+    `;
+    writeFileSync(join(dir, 'digdig.config.json'), '{}');
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', program], {
+        cwd: dir, env: { ...process.env, TZ: 'Asia/Shanghai' }, encoding: 'utf8', timeout: 10000,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr).toBe(1);
+    expect(JSON.parse(result.stdout).error).toMatchObject({
+        code: 'JINA_RATE_LIMITED',
+        details: { retryAt, retryAfterMs: retryAt - retryReference },
+    });
+}, 15000);
 
 it.each([[1, 1], [10, 10], [20, 20], [32, 20]])('sends limit %i to Jina in one request capped at %i', async (limit, effective) => {
     const rows = Array.from({ length: 23 }, (_, i) => ({ url: 'https://p.test/' + i, title: 'Page ' + i, content: 'Result number ' + i }));

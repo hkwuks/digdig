@@ -24,14 +24,14 @@ function identity(sessionDir: string): string {
     return process.platform === 'win32' ? canonical.toLowerCase() : canonical;
 }
 
-function openLease(key: string, exclusive: boolean): DatabaseSync | undefined {
+function openLease(key: string, begin: 'BEGIN' | 'BEGIN IMMEDIATE' | 'BEGIN EXCLUSIVE'): DatabaseSync | undefined {
     const parent = dirname(key);
     if (!existsSync(parent)) return undefined;
     const hash = createHash('sha256').update(key).digest('hex');
     const db = new DatabaseSync(join(parent, `.digdig-session-${hash}.sqlite`), { timeout: 0 });
     try {
-        db.exec(exclusive ? 'BEGIN EXCLUSIVE' : 'BEGIN');
-        if (!exclusive) db.prepare('SELECT name FROM sqlite_master LIMIT 1').get();
+        db.exec(begin);
+        if (begin === 'BEGIN') db.prepare('SELECT name FROM sqlite_master LIMIT 1').get();
         return db;
     } catch (error) {
         db.close();
@@ -54,7 +54,7 @@ export function holdSession(sessionDir: string): void {
     if (!leases) return;
     const key = identity(sessionDir);
     if (leases.has(key)) return;
-    const lease = openLease(key, false);
+    const lease = openLease(key, 'BEGIN');
     if (lease) leases.set(key, lease);
 }
 
@@ -62,13 +62,19 @@ export function holdSession(sessionDir: string): void {
 export function withSessionUse<T>(sessionDir: string, action: () => T, readOnly = false): T {
     const key = identity(sessionDir);
     if (context.getStore()?.has(key) || (readOnly && deleting.has(key))) return action();
-    const lease = openLease(key, false);
+    const lease = openLease(key, 'BEGIN');
     try { return action(); } finally { lease?.close(); }
+}
+
+/** Reserve one extractor per session without blocking ordinary session use. */
+export async function withSessionExtraction<T>(sessionDir: string, action: () => Promise<T>): Promise<T> {
+    const lease = openLease(identity(sessionDir), 'BEGIN IMMEDIATE');
+    try { return await action(); } finally { lease?.close(); }
 }
 
 export function withSessionDelete<T>(sessionDir: string, action: () => T): T {
     const key = identity(sessionDir);
-    const lease = openLease(key, true);
+    const lease = openLease(key, 'BEGIN EXCLUSIVE');
     if (!lease) return action();
     deleting.add(key);
     try { return action(); }
