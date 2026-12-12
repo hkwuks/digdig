@@ -986,7 +986,7 @@ Run `dg init` for everyday use to save your settings in `~/digdig/digdig.config.
 | `feedbackLogging` | Enable local feedback logging | `false` |
 | `suppressDeprecationWarnings` | Silence rename notices | `false` |
 
-The six direct providers use the `ollamaApiKey`, `deepseekApiKey`, `exaApiKey`, `tavilyApiKey`, `firecrawlApiKey`, and `jinaApiKey` fields. The wizard hides key input. Press Enter to skip a service or keep its saved key. When upgrading from environment-based configuration, enter the settings you use in this file.
+For providers that use API keys, `dg init` saves them in the `ollamaApiKey`, `deepseekApiKey`, `exaApiKey`, `tavilyApiKey`, `firecrawlApiKey`, and `jinaApiKey` fields. The wizard hides key input. Press Enter to skip a service or keep its saved key. When upgrading from environment-based configuration, enter the settings you use in this file.
 
 `dg --engines-list` reports provider configuration as `not_configured` or `unverified`: configuration is not proof of valid authentication, and external providers are not queried for a paid probe. SearXNG discovery may still request its `/config` endpoint. Search output includes `providerResults` per query and provider: `received` is the provider response count; `returned` is the number included after filtering, fusion and limits. A successful session call has already saved the returned results. Agents should use them before searching externally; zero results, failures, unsupported capabilities or an evidence gap can justify a follow-up. A session error can include `partialResults` and `sessionWrite: unconfirmed` so the caller can inspect and import rather than repeat a paid search.
 
@@ -1001,6 +1001,7 @@ When you request a time range, language, category or page, `filterScope.requeste
 | Tavily API or CLI | Time, language and one topic (general, news or finance) |
 | Firecrawl API or CLI | Time and any combination of general, news and images |
 | Jina | Language preference, page and one of general, news or images |
+| Parallel MCP | Domain filters in the query (`site:` and `-site:`) |
 | Ollama, DeepSeek | Query and result limit only |
 
 Jina search sends the requested limit in a single request, up to 20 results. Firecrawl image results keep the source page in `url` and the image in `imageUrl`. The same image on different pages retains both sources; repeated copies of the same page and image count once.
@@ -1014,6 +1015,16 @@ For interactive research, let the Agent call a suitable search tool already avai
 A single-fact lookup can use the host response directly. For multi-round research, pipe each host result batch into `dg results-add <session> --kind search --tool <tool> --query "<original query>" --data-stdin`, reusing one session name. Use `--kind extracted` for an assessed page body with its extractor. If an import fails, retry missing records from the original response. Hosts that pass tool output directly to code can return just the import counts to the model. See [Importing Agent results](skills/digdig/references/importing-agent-results.md).
 
 Engine selection uses explicit `--engines`, then `defaultEngine`, then `allowedEngines`; when all are empty, the backend chooses its defaults. A nonempty allowlist also restricts the default engine. External providers generally require API keys and may incur charges; an installed Tavily CLI can also use its keyless mode.
+
+#### Parallel MCP search
+
+Select `parallel` to call Parallel's MCP web search directly from dg. It needs an internet connection and works without an API key, SearXNG, or an MCP server configured in your Agent host. If `allowedEngines` is nonempty, include `parallel` in the list. Run `dg --engines-list` to check whether it is listed.
+
+```bash
+dg -e parallel --limit 5 "PostgreSQL backup site:postgresql.org"
+```
+
+dg returns up to 10 Parallel results per query. Use bare domains in `site:` and `-site:` to include or exclude a domain and its subdomains. dg skips `--time`, `--lang`, `--categories`, and `--page` for this engine and records those requested filters under `notForwarded` in JSON output.
 
 ### Config File
 

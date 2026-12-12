@@ -1396,3 +1396,53 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: P1：限制网页响应读取时的内存占用：cli/src/deep/extractor.ts 在无 Content-Length 时先读取完整响应再检查大小；改为读取时按字节限制，验证超大流提前停止。
 - Task: Not promoted.
 - Next action: 用户已验收；Linux CI 待验证。
+
+## 补充中英文 README 的 Parallel MCP 搜索接入与实际使用限制
+
+- ID: TF-20261212-805169
+- Status: done
+- Goal: 补充中英文 README 的 Parallel MCP 搜索接入与实际使用限制
+- Task: `TaskFlowDocs/achieved/2026-12-12-parallel-readme/`
+- Next action: None — completed and archived.
+
+## P2：核实并加强 Obscura 自动下载的完整性保障：cli/src/deep/extra
+
+- ID: TF-20261211-06577d
+- Status: inbox
+- Priority: P2
+- Owner: Unknown
+- Source: 2026-12-11 审计，用户要求登记
+- Kind: internal
+- Added: 2026-12-11
+- Updated: 2026-12-11
+- Goal: P2：核实并加强 Obscura 自动下载的完整性保障：cli/src/deep/extractor.ts 下载 latest 资产后解压执行但未固定版本或校验摘要；评估可信摘要或改由用户安装。
+- Task: Not promoted.
+- Next action: Clarify and promote when ready.
+
+## P2：CI 验证 npm 包使用根目录 README：cli/package.json 的 prepack 复
+
+- ID: TF-20261211-0c04b1
+- Status: inbox
+- Priority: P2
+- Owner: Unknown
+- Source: 2026-12-11 审计，用户要求登记
+- Kind: internal
+- Added: 2026-12-11
+- Updated: 2026-12-11
+- Goal: P2：CI 验证 npm 包使用根目录 README：cli/package.json 的 prepack 复制根目录 README，但现有 CI 不检查实际压缩包；增加打包并比较内容的验证。
+- Task: Not promoted.
+- Next action: Clarify and promote when ready.
+
+## P2：明确网页提取对不可信 URL 的安全边界：默认 fetch 可访问
+
+- ID: TF-20261211-156a8c
+- Status: inbox
+- Priority: P2
+- Owner: Unknown
+- Source: 2026-12-11 审计，用户要求登记
+- Kind: internal
+- Added: 2026-12-11
+- Updated: 2026-12-11
+- Goal: P2：明确网页提取对不可信 URL 的安全边界：默认 fetch 可访问本机或内网并跟随重定向；评估面向 Agent 或服务的使用场景及内网页面需求，再决定限制或文档说明。
+- Task: Not promoted.
+- Next action: Clarify and promote when ready.
