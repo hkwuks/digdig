@@ -35,6 +35,16 @@ jobs:
         working-directory: cli
         run: npm run build
 
+      - name: Verify README in npm package
+        if: matrix.node == '24.x'
+        working-directory: cli
+        shell: bash
+        run: |
+          pack_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$pack_dir"' EXIT
+          npm pack --pack-destination "$pack_dir"
+          tar -xOzf "$pack_dir"/*.tgz package/README.md | cmp - ../README.md
+
   test:
     name: test (node ${{ matrix.node }})
     runs-on: ubuntu-latest
