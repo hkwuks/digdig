@@ -1498,3 +1498,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 修复本地搜索 top 与导入 URL 的参数校验，以及 Jina HTTP 429 限流回执和重试预算
 - Task: `TaskFlowDocs/achieved/2026-12-12-cli-input-rate-limit/`
 - Next action: None — completed and archived.
+
+## 防止同会话并行提取重复抓取，并修正 Jina Retry-After 日期的
+
+- ID: TF-20261212-3e30f9
+- Status: done
+- Goal: 防止同会话并行提取重复抓取，并修正 Jina Retry-After 日期的时区解析
+- Task: `TaskFlowDocs/achieved/2026-12-12-extract-session-lock/`
+- Next action: None — completed and archived.
