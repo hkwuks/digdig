@@ -106,6 +106,7 @@ export interface ExtractedContent {
     extractedAt: number;
     error?: string;
     retryable?: boolean;
+    rateLimited?: boolean;
     retryAfterMs?: number;
     retryAt?: number;
     method?: 'defuddle' | 'obscura' | 'jina' | ExternalProvider;
@@ -270,6 +271,21 @@ function jinaAcquireSlot(): JinaSlotResult {
     }
 }
 
+function jinaRetrySchedule(header: string | null): Pick<ExtractedContent, 'retryAfterMs' | 'retryAt'> {
+    if (!header) return {};
+    const now = Date.now();
+    if (/^\d+$/.test(header)) {
+        const retryAfterMs = Number(header) * 1000;
+        const retryAt = now + retryAfterMs;
+        return Number.isSafeInteger(retryAt) ? { retryAfterMs, retryAt } : {};
+    }
+    if (!/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(header)) return {};
+    const date = Date.parse(header);
+    if (!Number.isFinite(date)) return {};
+    const retryAt = Math.max(date, now);
+    return { retryAfterMs: retryAt - now, retryAt };
+}
+
 async function jinaExtract(
     url: string,
     options: { timeoutMs: number; apiKey?: string }
@@ -278,7 +294,7 @@ async function jinaExtract(
     if (!slot.ok) {
         return {
             title: '', content: '', excerpt: '', url, length: 0, extractedAt: Date.now(), method: 'jina',
-            error: 'Jina Reader rate limit reached', retryAfterMs: slot.retryAfterMs, retryAt: slot.retryAt,
+            error: 'Jina Reader rate limit reached', rateLimited: true, retryAfterMs: slot.retryAfterMs, retryAt: slot.retryAt,
         };
     }
 
@@ -293,12 +309,13 @@ async function jinaExtract(
         });
 
         if (!response.ok) {
-            const retrySeconds = Number(response.headers?.get('retry-after'));
-            const retryAfterMs = response.status === 429 && Number.isFinite(retrySeconds) && retrySeconds > 0 ? retrySeconds * 1000 : undefined;
+            const rateLimit = response.status === 429
+                ? { rateLimited: true, ...jinaRetrySchedule(response.headers.get('retry-after')) }
+                : {};
             return {
                 title: '', content: '', excerpt: '', url, length: 0, extractedAt: Date.now(), method: 'jina',
                 error: `Jina Reader HTTP ${response.status}`,
-                ...(retryAfterMs ? { retryAfterMs, retryAt: Date.now() + retryAfterMs } : {}),
+                ...rateLimit,
             };
         }
 
@@ -471,7 +488,7 @@ export class ContentExtractor {
             const jina = await jinaExtract(url, { timeoutMs: this.timeoutMs, apiKey: this.jinaApiKey });
             feedbackLog('extract_method', jina && !jina.error ? 'ok' : 'error', { provider: 'jina', durationMs: Date.now() - started });
             if (jina && !jina.error && jina.content.length > result.content.length) return jina;
-            if (jina?.retryAfterMs && result.error) return jina;
+            if (jina?.rateLimited) return jina;
             if (jina?.error) providerFailures.push(`jina: ${jina.error}`);
         }
         if (providerFailures.length && result.error) result.error += `; ${providerFailures.join('; ')}`;

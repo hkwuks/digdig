@@ -32,6 +32,7 @@ export interface ResultFailure {
     code: 'network' | 'parse' | 'empty' | 'tool';
     message: string;
     retryable?: boolean;
+    rateLimited?: boolean;
     retryAfterMs?: number;
     retryAt?: number;
 }
@@ -800,7 +801,7 @@ export function recordExtractionOutcome(
             const outcome = byPage.get(pageUrlKey(result));
             if (!outcome) continue;
             if (outcome.failure) {
-                if (outcome.failure.retryAfterMs === undefined) result.failureCount = (result.failureCount ?? 0) + 1;
+                if (!outcome.failure.rateLimited) result.failureCount = (result.failureCount ?? 0) + 1;
                 result.lastFailedAt = Date.now();
                 result.lastFailure = outcome.failure;
                 touch(result);
