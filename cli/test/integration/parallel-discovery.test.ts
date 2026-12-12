@@ -7,21 +7,48 @@ import { expect, it } from 'vitest';
 
 const cli = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
 
-it('discovers keyless Parallel without other tools, but neither lists nor runs it when disallowed', async () => {
+it.each([
+    {
+        name: 'lists keyless Parallel without other tools',
+        args: ['--engines-list'],
+        restrictEngines: false,
+        exit: 0,
+        output: { data: { engines: ['parallel'], serverUnavailable: true } },
+    },
+    {
+        name: 'does not use Parallel as the default search backend',
+        args: ['PostgreSQL'],
+        restrictEngines: false,
+        exit: 1,
+        output: { error: { code: 'CONFIG_MISSING' } },
+    },
+    {
+        name: 'omits Parallel from discovery when disallowed',
+        args: ['--engines-list'],
+        restrictEngines: true,
+        exit: 1,
+        output: { error: { code: 'CONFIG_MISSING' } },
+    },
+    {
+        name: 'rejects explicit Parallel selection when disallowed',
+        args: ['PostgreSQL', '-e', 'parallel'],
+        restrictEngines: true,
+        exit: 1,
+        output: { error: { code: 'INVALID_ENGINES' } },
+    },
+])('$name', async ({ args, restrictEngines, exit, output }) => {
     const home = await mkdtemp(join(tmpdir(), 'dg-parallel-'));
-    function dg(...args: string[]) {
+    try {
+        if (restrictEngines) {
+            await writeFile(join(home, 'digdig.config.json'), JSON.stringify({ allowedEngines: ['google'] }));
+        }
         const result = spawnSync(process.execPath, [cli, ...args], {
             cwd: home, env: { HOME: home, USERPROFILE: home, PATH: home }, timeout: 5_000, encoding: 'utf8',
         });
-        return { exit: result.status, output: JSON.parse(result.stdout) };
-    }
-    try {
-        expect(dg('--engines-list')).toMatchObject({ exit: 0, output: { data: { engines: ['parallel'], serverUnavailable: true } } });
-        expect(dg('PostgreSQL')).toMatchObject({ exit: 1, output: { error: { code: 'CONFIG_MISSING' } } });
-        await writeFile(join(home, 'digdig.config.json'), JSON.stringify({ allowedEngines: ['google'] }));
-        expect(dg('--engines-list')).toMatchObject({ exit: 1, output: { error: { code: 'CONFIG_MISSING' } } });
-        expect(dg('PostgreSQL', '-e', 'parallel')).toMatchObject({ exit: 1, output: { error: { code: 'INVALID_ENGINES' } } });
+        if (result.error) throw result.error;
+        expect(result.status, result.stderr).toBe(exit);
+        expect(JSON.parse(result.stdout)).toMatchObject(output);
     } finally {
         await rm(home, { recursive: true, force: true });
     }
-});
+}, 10_000);
