@@ -4,7 +4,7 @@ import { feedbackLog, feedbackError } from '../feedback-log.js';
 import { ContentExtractor, ExtractedContent } from '../deep/extractor.js';
 import { createErrorEnvelope, createSuccessEnvelope } from '../protocol.js';
 import { SessionStateError } from '../deep/session-lock.js';
-import { withSessionContext } from '../deep/session-use.js';
+import { withSessionContext, withSessionExtraction } from '../deep/session-use.js';
 import { getPendingExtractionResults, loadSessionResults, recordExtractionOutcome, resolveSessionPath, type ResultFailure } from '../deep/session.js';
 import { dedupe, pageUrlKey, resultUrlKey } from '../deep/dedupe.js';
 
@@ -39,14 +39,27 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
         return 1;
     }
 
-    const sessionDir = options.session && options.urls?.length !== 0
-        ? resolveSessionPath(options.session)
-        : undefined;
-    let urls = options.urls ?? [];
+    try {
+        const sessionDir = options.session && options.urls?.length !== 0
+            ? resolveSessionPath(options.session)
+            : undefined;
+        const extract = () => runExtractBatch(extractor, options.urls ?? [], sessionDir);
+        return await (sessionDir ? withSessionExtraction(sessionDir, extract) : extract());
+    } catch (error) {
+        if (error instanceof SessionStateError) {
+            console.log(JSON.stringify(createErrorEnvelope(error.code, error.message, { retryable: error.code === 'SESSION_BUSY' }), null, 2));
+            return 1;
+        }
+        console.log(JSON.stringify(createErrorEnvelope('EXTRACT_FAILED', error instanceof Error ? error.message : 'Content extraction failed', { retryable: true }), null, 2));
+        return 1;
+    }
+}
+
+async function runExtractBatch(extractor: ContentExtractor, urls: string[], sessionDir?: string): Promise<number> {
     let pendingIds: Set<string> | undefined;
-    if (sessionDir && options.urls?.length) {
+    if (sessionDir && urls.length) {
         const known = new Set(loadSessionResults(sessionDir).map(pageUrlKey));
-        const unknown = options.urls.find(url => !known.has(pageUrlKey({ url })));
+        const unknown = urls.find(url => !known.has(pageUrlKey({ url })));
         if (unknown) {
             console.log(JSON.stringify(createErrorEnvelope('UNKNOWN_SESSION_URL', `URL is not a result in this session: ${unknown}`), null, 2));
             return 1;
@@ -75,75 +88,66 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
         return 1;
     }
 
-    try {
-        const started = Date.now();
-        feedbackLog('extract_batch', 'start', { count: urls.length });
-        const responses = await extractor.extractBatch(urls);
-        feedbackLog('extract_batch', 'ok', { durationMs: Date.now() - started, count: responses.length });
-        for (const response of responses) {
-            const provider = response.method ?? 'unknown';
-            feedbackLog('extract_method', failureFrom(response) ? 'error' : 'ok', { provider });
-        }
-        const valid = responses.filter(response => !failureFrom(response));
-        const extracted = dedupe(valid);
-        const retained = new Set(extracted.map(response => resultUrlKey(response)));
-        const outcomes = responses.map(response => {
-            const failure = failureFrom(response) ?? (retained.has(resultUrlKey(response)) ? undefined : { code: 'tool' as const, message: 'Duplicate extracted body' });
-            return failure ? { url: response.url, failure } : { ...response, extractor: response.method ?? 'unknown' };
-        });
-        const responded = new Set(responses.map(response => resultUrlKey(response)));
-        for (const url of urls) {
-            if (!responded.has(resultUrlKey({ url }))) outcomes.push({ url, failure: { code: 'tool', message: 'Extractor returned no result' } });
-        }
-        const session = sessionDir ? recordExtractionOutcome(sessionDir, outcomes, pendingIds) : undefined;
-        const failures = outcomes.filter((outcome): outcome is { url: string; failure: ResultFailure } => 'failure' in outcome);
-        const failed = failures.map(outcome => outcome.url);
-        const rateLimited = failures.find(outcome => outcome.failure.rateLimited && outcome.failure.retryAfterMs !== undefined)
-            ?? failures.find(outcome => outcome.failure.rateLimited);
-        const stats = { total: urls.length, success: extracted.length, failed: failed.length };
-        if (rateLimited && extracted.length === 0) {
-            console.log(JSON.stringify(createErrorEnvelope(
-                'JINA_RATE_LIMITED',
-                rateLimited.failure.message,
-                {
-                    retryable: true,
-                    details: {
-                        failed,
-                        failureDetails: failures,
-                        stats,
-                        session,
-                        retryAfterMs: rateLimited.failure.retryAfterMs,
-                        retryAt: rateLimited.failure.retryAt,
-                    },
+    const started = Date.now();
+    feedbackLog('extract_batch', 'start', { count: urls.length });
+    const responses = await extractor.extractBatch(urls);
+    feedbackLog('extract_batch', 'ok', { durationMs: Date.now() - started, count: responses.length });
+    for (const response of responses) {
+        const provider = response.method ?? 'unknown';
+        feedbackLog('extract_method', failureFrom(response) ? 'error' : 'ok', { provider });
+    }
+    const valid = responses.filter(response => !failureFrom(response));
+    const extracted = dedupe(valid);
+    const retained = new Set(extracted.map(response => resultUrlKey(response)));
+    const outcomes = responses.map(response => {
+        const failure = failureFrom(response) ?? (retained.has(resultUrlKey(response)) ? undefined : { code: 'tool' as const, message: 'Duplicate extracted body' });
+        return failure ? { url: response.url, failure } : { ...response, extractor: response.method ?? 'unknown' };
+    });
+    const responded = new Set(responses.map(response => resultUrlKey(response)));
+    for (const url of urls) {
+        if (!responded.has(resultUrlKey({ url }))) outcomes.push({ url, failure: { code: 'tool', message: 'Extractor returned no result' } });
+    }
+    const session = sessionDir ? recordExtractionOutcome(sessionDir, outcomes, pendingIds) : undefined;
+    const failures = outcomes.filter((outcome): outcome is { url: string; failure: ResultFailure } => 'failure' in outcome);
+    const failed = failures.map(outcome => outcome.url);
+    const rateLimited = failures.find(outcome => outcome.failure.rateLimited && outcome.failure.retryAfterMs !== undefined)
+        ?? failures.find(outcome => outcome.failure.rateLimited);
+    const stats = { total: urls.length, success: extracted.length, failed: failed.length };
+    if (rateLimited && extracted.length === 0) {
+        console.log(JSON.stringify(createErrorEnvelope(
+            'JINA_RATE_LIMITED',
+            rateLimited.failure.message,
+            {
+                retryable: true,
+                details: {
+                    failed,
+                    failureDetails: failures,
+                    stats,
+                    session,
+                    retryAfterMs: rateLimited.failure.retryAfterMs,
+                    retryAt: rateLimited.failure.retryAt,
                 },
-            ), null, 2));
-            return 1;
-        }
-        if (extracted.length === 0) {
-            console.log(JSON.stringify(createErrorEnvelope('EXTRACT_FAILED', 'No URLs were extracted successfully', {
-                retryable: failures.some(outcome => outcome.failure.retryable !== false),
-                details: { failed, failureDetails: failures, stats, ...(session ? { session } : {}) },
-            }), null, 2));
-            return 1;
-        }
-        console.log(JSON.stringify(createSuccessEnvelope({
-            extracted,
-            failed,
-            failureDetails: failures,
-            skipped: [],
-            stats,
-            ...(session ? { session } : {}),
-            ...(rateLimited ? { rateLimit: { retryAfterMs: rateLimited.failure.retryAfterMs, retryAt: rateLimited.failure.retryAt } } : {}),
-        }), null, 2));
-        return 0;
-    } catch (error) {
-        if (error instanceof SessionStateError) {
-            console.log(JSON.stringify(createErrorEnvelope(error.code, error.message, { retryable: error.code === 'SESSION_BUSY' }), null, 2));
-            return 1;
-        }
-        console.log(JSON.stringify(createErrorEnvelope('EXTRACT_FAILED', error instanceof Error ? error.message : 'Content extraction failed', { retryable: true }), null, 2));
+            },
+        ), null, 2));
         return 1;
     }
+    if (extracted.length === 0) {
+        console.log(JSON.stringify(createErrorEnvelope('EXTRACT_FAILED', 'No URLs were extracted successfully', {
+            retryable: failures.some(outcome => outcome.failure.retryable !== false),
+            details: { failed, failureDetails: failures, stats, ...(session ? { session } : {}) },
+        }), null, 2));
+        return 1;
+    }
+    console.log(JSON.stringify(createSuccessEnvelope({
+        extracted,
+        failed,
+        failureDetails: failures,
+        skipped: [],
+        stats,
+        ...(session ? { session } : {}),
+        ...(rateLimited ? { rateLimit: { retryAfterMs: rateLimited.failure.retryAfterMs, retryAt: rateLimited.failure.retryAt } } : {}),
+    }), null, 2));
+    return 0;
 }
 
 export async function runExtract(extractor: ContentExtractor, options: ExtractOptions): Promise<number> {
