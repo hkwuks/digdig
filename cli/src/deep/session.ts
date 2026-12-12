@@ -31,6 +31,7 @@ export interface ResultOrigin {
 export interface ResultFailure {
     code: 'network' | 'parse' | 'empty' | 'tool';
     message: string;
+    retryable?: boolean;
     retryAfterMs?: number;
     retryAt?: number;
 }

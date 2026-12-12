@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { readFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs';
+import { readFileSync, readdirSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { tmpdir } from 'os';
 import { fileURLToPath } from 'url';
@@ -48,6 +48,18 @@ describe('CLI program (commander)', () => {
             await runCli(['extract', '--session', 'must-not-create', '--obscura'], {} as never);
             expect(JSON.parse(log.mock.lastCall![0])).toMatchObject({ status: 'error', error: { code: 'SPECIAL_EXTRACTOR_REQUIRES_URLS' } });
         } finally { process.exitCode = previous; }
+    });
+
+    it('rejects a blank extract URL list before opening the specified session', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'digdig-empty-extract-'));
+        const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        const previous = process.exitCode;
+        try {
+            await runCli(['extract', '--session', join(root, 'session'), '--urls', ' , '], {} as never);
+            expect(process.exitCode).toBe(1);
+            expect(JSON.parse(log.mock.lastCall![0])).toMatchObject({ status: 'error', error: { code: 'NO_URLS', retryable: false } });
+            expect(readdirSync(root)).toEqual([]);
+        } finally { process.exitCode = previous; rmSync(root, { recursive: true, force: true }); }
     });
 
     it('shows Jina completeness cautions in both quality formats without altering stored records', async () => {

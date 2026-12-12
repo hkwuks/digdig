@@ -105,6 +105,7 @@ export interface ExtractedContent {
     length: number;
     extractedAt: number;
     error?: string;
+    retryable?: boolean;
     retryAfterMs?: number;
     retryAt?: number;
     method?: 'defuddle' | 'obscura' | 'jina' | ExternalProvider;
@@ -398,7 +399,7 @@ export class ContentExtractor {
                 error: error instanceof Error ? error.message : String(error),
             };
             if (error instanceof UnsupportedHtmlTypeError) contentType = error.contentType;
-            if (error instanceof ResponseTooLargeError) return result;
+            if (error instanceof ResponseTooLargeError) return { ...result, retryable: false };
         }
 
         if (result.content.length >= MIN_CONTENT_LENGTH) return result;

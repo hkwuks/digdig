@@ -924,6 +924,8 @@ export function createProgram(argv: string[] = []): Command {
     const program = new Command();
 
     program.hook('preAction', (_command, action) => {
+        // Extraction acquires its own session lease after validating the input.
+        if (action.name() === 'extract') return;
         if (action.name() === 'session-delete' || action.name() === 'session-list') return;
         const index = action.registeredArguments.findIndex(argument => argument.name() === 'session');
         const session = index >= 0 ? action.processedArgs[index] : action.optsWithGlobals().session;
