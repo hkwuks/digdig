@@ -50,6 +50,20 @@ describe('CLI program (commander)', () => {
         } finally { process.exitCode = previous; }
     });
 
+    it.each(['bad', '1trailing', '0', '9007199254740992'])('rejects invalid doc-search --top %s', async top => {
+        const root = mkdtempSync(join(tmpdir(), 'digdig-doc-limit-'));
+        const previous = process.exitCode;
+        const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        try {
+            const docs = join(root, 'docs');
+            mkdirSync(docs);
+            writeFileSync(join(docs, 'notes.md'), '# SQLite\nSQLite write-ahead logging.\n');
+            await runCli(['doc-search', join(root, 'session'), 'SQLite', '--path', docs, '--top', top], {} as never);
+            expect(process.exitCode).toBe(1);
+            expect(JSON.parse(String(log.mock.lastCall![0])).error.code).toBe('INVALID_LIMIT');
+        } finally { process.exitCode = previous; rmSync(root, { recursive: true, force: true }); }
+    });
+
     it('rejects a blank extract URL list before opening the specified session', async () => {
         const root = mkdtempSync(join(tmpdir(), 'digdig-empty-extract-'));
         const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);

@@ -46,6 +46,17 @@ describe('results-add command', () => {
     expect(result.extractedAt).toEqual(expect.any(Number));
   });
 
+  it.each(['', 'not a url'])('rejects a batch containing malformed URL %j without storing its valid rows', async url => {
+    const dataFile = join(sessionDir, 'agent-inputs', 'mixed.json');
+    writeFileSync(dataFile, JSON.stringify([
+      { url: 'https://example.com/article', title: 'Valid result' },
+      { url, title: 'Unusable result' },
+    ]));
+    expect(await runResultsAdd({ session: sessionDir, kind: 'search', dataFile, tool: 'exa', query: 'query' })).toBe(1);
+    expect(JSON.parse(String(vi.mocked(console.log).mock.lastCall![0])).error.code).toBe('INVALID_RESULTS');
+    expect(loadSessionResults(sessionDir)).toEqual([]);
+  });
+
   it('rejects JSON outside the owning agent-inputs directory', async () => {
     const dataFile = join(sessionDir, 'outside.json');
     writeFileSync(dataFile, '[]', 'utf8');

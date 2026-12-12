@@ -30,6 +30,11 @@ const DOC_SEARCH_CODES = [
 type DocSearchCode = typeof DOC_SEARCH_CODES[number];
 
 export async function runDocSearch(options: DocSearchCliOptions): Promise<number> {
+  if (!Number.isSafeInteger(options.topK) || options.topK <= 0) {
+    console.log(JSON.stringify(createErrorEnvelope('INVALID_LIMIT', 'Top must be a positive safe integer'), null, 2));
+    return 1;
+  }
+
   try {
     const boost = parseBoost(options.boost);
     const result = await docSearch({

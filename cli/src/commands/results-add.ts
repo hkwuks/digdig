@@ -48,6 +48,10 @@ export async function runResultsAdd(options: ResultsAddOptions): Promise<number>
             console.log(JSON.stringify(createErrorEnvelope('INVALID_RESULTS', 'Every result requires string url and title fields'), null, 2));
             return 1;
         }
+        if (!URL.canParse(item.url)) {
+            console.log(JSON.stringify(createErrorEnvelope('INVALID_RESULTS', 'Every result requires a valid absolute URL'), null, 2));
+            return 1;
+        }
         const origin = originFor(item, options);
         if (!origin) {
             console.log(JSON.stringify(createErrorEnvelope('MISSING_ORIGIN', 'Every imported result requires tool and query (in the item or command options)'), null, 2));
