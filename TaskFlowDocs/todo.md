@@ -1458,3 +1458,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 升级可消除运行时 CSS 解析依赖审计记录的 linkedom
 - Task: `TaskFlowDocs/achieved/2026-12-12-linkedom/`
 - Next action: None — completed and archived.
+
+## 将 CI 与 npm 发布的 GitHub Actions 更新到固定的 Node 24 版本
+
+- ID: TF-20261212-67f65d
+- Status: done
+- Goal: 将 CI 与 npm 发布的 GitHub Actions 更新到固定的 Node 24 版本
+- Task: `TaskFlowDocs/achieved/2026-12-12-actions-node24/`
+- Next action: None — completed and archived.
