@@ -1434,3 +1434,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: P2：明确网页提取对不可信 URL 的安全边界：默认 fetch 可访问本机或内网并跟随重定向；评估面向 Agent 或服务的使用场景及内网页面需求，再决定限制或文档说明。
 - Task: Not promoted.
 - Next action: 已核对 CLI、Agent 及服务网络边界并补足中英文 README 与项目 Skill。
+
+## 拆分 Parallel CLI 发现集成测试，修复 Windows 默认测试超时
+
+- ID: TF-20261212-38f121
+- Status: done
+- Goal: 拆分 Parallel CLI 发现集成测试，修复 Windows 默认测试超时
+- Task: `TaskFlowDocs/achieved/2026-12-12-parallel-windows/`
+- Next action: None — completed and archived.
