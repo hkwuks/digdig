@@ -10,6 +10,30 @@ describe('runExtract', () => {
   const sessionDir = mkdtempSync(join(tmpdir(), 'sxng-extract-'));
   afterEach(() => { vi.restoreAllMocks(); rmSync(sessionDir, { recursive: true, force: true }); });
 
+  it.each([{}, { urls: [] }])('rejects missing or empty input (%j)', async options => {
+    const extractor = { extractBatch: vi.fn() } as unknown as ContentExtractor;
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    expect(await runExtract(extractor, options)).toBe(1);
+    expect(JSON.parse(log.mock.lastCall![0])).toMatchObject({
+      status: 'error', error: { code: 'NO_URLS', retryable: false },
+    });
+    expect(extractor.extractBatch).not.toHaveBeenCalled();
+  });
+
+  it('does not treat an explicit empty URL list as a request to extract the session', async () => {
+    initSessionDir(sessionDir);
+    appendSessionResults(sessionDir, [{ url: 'https://example.com/pending', title: 'Pending' }]);
+    const extractor = { extractBatch: vi.fn() } as unknown as ContentExtractor;
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    expect(await runExtract(extractor, { session: sessionDir, urls: [] })).toBe(1);
+    expect(JSON.parse(log.mock.lastCall![0])).toMatchObject({
+      status: 'error', error: { code: 'NO_URLS', retryable: false },
+    });
+    expect(extractor.extractBatch).not.toHaveBeenCalled();
+  });
+
   it('records the actual method, preserves a blank excerpt and measures the body', async () => {
     initSessionDir(sessionDir);
     const url = 'https://example.com/provenance';

@@ -5,7 +5,7 @@ import { ContentExtractor, ExtractedContent } from '../deep/extractor.js';
 import { createErrorEnvelope, createSuccessEnvelope } from '../protocol.js';
 import { SessionStateError } from '../deep/session-lock.js';
 import { withSessionContext } from '../deep/session-use.js';
-import { getPendingExtractionResults, loadSessionResults, recordExtractionOutcome, resolveSessionPath } from '../deep/session.js';
+import { getPendingExtractionResults, loadSessionResults, recordExtractionOutcome, resolveSessionPath, type ResultFailure } from '../deep/session.js';
 import { dedupe, pageUrlKey, resultUrlKey } from '../deep/dedupe.js';
 
 export interface ExtractOptions {
@@ -15,8 +15,16 @@ export interface ExtractOptions {
     obscura?: boolean;
 }
 
-function failureFrom(content: ExtractedContent): { code: 'network' | 'parse' | 'empty' | 'tool'; message: string; retryAfterMs?: number; retryAt?: number } | undefined {
-    if (content.error) return { code: 'tool', message: content.error, retryAfterMs: content.retryAfterMs, retryAt: content.retryAt };
+function failureFrom(content: ExtractedContent): ResultFailure | undefined {
+    if (content.error) {
+        return {
+            code: 'tool',
+            message: content.error,
+            retryable: content.retryable,
+            retryAfterMs: content.retryAfterMs,
+            retryAt: content.retryAt,
+        };
+    }
     if (!content.content?.trim()) return { code: 'empty', message: 'Extractor returned blank content' };
     return undefined;
 }
@@ -30,7 +38,9 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
         return 1;
     }
 
-    const sessionDir = options.session ? resolveSessionPath(options.session) : undefined;
+    const sessionDir = options.session && options.urls?.length !== 0
+        ? resolveSessionPath(options.session)
+        : undefined;
     let urls = options.urls ?? [];
     let pendingIds: Set<string> | undefined;
     if (sessionDir && options.urls?.length) {
@@ -57,12 +67,11 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
     }
 
     if (!urls.length) {
-        if (sessionDir && options.urls === undefined) {
-            console.log(JSON.stringify(createErrorEnvelope('NO_URLS', 'No unextracted session URLs are eligible for extraction'), null, 2));
-            return 1;
-        }
-        console.log(JSON.stringify(createSuccessEnvelope({ extracted: [], failed: [], skipped: [], stats: { total: 0, success: 0, failed: 0 } }), null, 2));
-        return 0;
+        const message = sessionDir
+            ? 'No unextracted session URLs are eligible for extraction'
+            : 'Provide at least one URL with --urls, or use --session without --urls to extract pending results';
+        console.log(JSON.stringify(createErrorEnvelope('NO_URLS', message), null, 2));
+        return 1;
     }
 
     try {
@@ -86,7 +95,7 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
             if (!responded.has(resultUrlKey({ url }))) outcomes.push({ url, failure: { code: 'tool', message: 'Extractor returned no result' } });
         }
         const session = sessionDir ? recordExtractionOutcome(sessionDir, outcomes, pendingIds) : undefined;
-        const failures = outcomes.filter((outcome): outcome is { url: string; failure: NonNullable<ReturnType<typeof failureFrom>> } => 'failure' in outcome);
+        const failures = outcomes.filter((outcome): outcome is { url: string; failure: ResultFailure } => 'failure' in outcome);
         const failed = failures.map(outcome => outcome.url);
         const rateLimited = failures.find(outcome => outcome.failure.retryAfterMs !== undefined);
         const stats = { total: urls.length, success: extracted.length, failed: failed.length };
@@ -110,7 +119,8 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
         }
         if (extracted.length === 0) {
             console.log(JSON.stringify(createErrorEnvelope('EXTRACT_FAILED', 'No URLs were extracted successfully', {
-                retryable: true, details: { failed, failureDetails: failures, stats, ...(session ? { session } : {}) },
+                retryable: failures.some(outcome => outcome.failure.retryable !== false),
+                details: { failed, failureDetails: failures, stats, ...(session ? { session } : {}) },
             }), null, 2));
             return 1;
         }
