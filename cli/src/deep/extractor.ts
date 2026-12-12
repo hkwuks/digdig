@@ -2,6 +2,7 @@ import { installedTavilyReady, installedTavilyStatus, installedTavilyExtract } f
 import { installedFirecrawlStatus, installedFirecrawlExtract } from './installed-firecrawl.js';
 import { externalExtract, supportsType, type ExternalKeys, type ExternalProvider } from './external-extract.js';
 import { feedbackLog } from '../feedback-log.js';
+import { installObscura, obscuraAsset, OBSCURA_VERSION } from './obscura-install.js';
 /**
  * Content extraction: Defuddle (linkedom) → optional Obscura fallback, or explicit Jina Reader
  */
@@ -15,7 +16,6 @@ import { promisify } from 'util';
 import { homedir, arch, platform } from 'os';
 import { join } from 'path';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'fs';
-import { mkdir, chmod, writeFile, rm } from 'fs/promises';
 import { resolveStateRoot } from '../legacy.js';
 
 const execFileAsync = promisify(execFile);
@@ -69,15 +69,13 @@ async function isPublicTarget(url: string): Promise<boolean> {
     } catch { return false; }
 }
 
+const OBSCURA_INSTALL_DIR = join(homedir(), '.local', 'share', 'digdig', 'obscura', OBSCURA_VERSION);
 const OBSCURA_SEARCH_PATHS = [
     'obscura',
     join(homedir(), '.local/bin/obscura'),
     '/usr/local/bin/obscura',
+    join(OBSCURA_INSTALL_DIR, 'obscura'),
 ];
-
-const OBSCURA_INSTALL_DIR = join(homedir(), '.local', 'bin');
-const OBSCURA_INSTALL_PATH = join(OBSCURA_INSTALL_DIR, 'obscura');
-const OBSCURA_RELEASE_DOWNLOAD_BASE = 'https://github.com/h4ckf0r0day/obscura/releases/latest/download';
 
 const JINA_READER_BASE = 'https://r.jina.ai';
 const JINA_RPM = 20; // ponytail: free tier rate limit, 1 request per 3s average
@@ -112,63 +110,7 @@ export interface ExtractedContent {
     method?: 'defuddle' | 'obscura' | 'jina' | ExternalProvider;
 }
 
-let _obscuraAvailable: boolean | null = null;
-let _obscuraInstallAttempted = false;
-
-function getObscuraTarballName(): string | null {
-    const p = platform();
-    const a = arch();
-    if (p === 'linux' && a === 'x64') return 'obscura-x86_64-linux.tar.gz';
-    if (p === 'linux' && a === 'arm64') return 'obscura-aarch64-linux.tar.gz';
-    if (p === 'darwin' && a === 'x64') return 'obscura-x86_64-macos.tar.gz';
-    if (p === 'darwin' && a === 'arm64') return 'obscura-aarch64-macos.tar.gz';
-    return null;
-}
-
-export function obscuraDownloadUrl(tarball: string): string {
-    return `${OBSCURA_RELEASE_DOWNLOAD_BASE}/${tarball}`;
-}
-
-async function installObscura(): Promise<string | null> {
-    if (_obscuraInstallAttempted) return null;
-    _obscuraInstallAttempted = true;
-
-    const tarball = getObscuraTarballName();
-    if (!tarball) return null;
-
-    try {
-        const response = await fetch(obscuraDownloadUrl(tarball), { signal: AbortSignal.timeout(60_000) });
-        if (!response.ok) return null;
-
-        const archive = Buffer.from(await response.arrayBuffer());
-
-        await mkdir(OBSCURA_INSTALL_DIR, { recursive: true });
-        const tmpTarball = join(OBSCURA_INSTALL_DIR, `${tarball}.downloading`);
-        await writeFile(tmpTarball, archive);
-
-        await execFileAsync('tar', ['-xzf', tmpTarball, '-C', OBSCURA_INSTALL_DIR], { timeout: 15_000 });
-        await rm(tmpTarball, { force: true });
-
-        await chmod(OBSCURA_INSTALL_PATH, 0o755);
-        // ponytail: chmod worker best-effort, may not exist in future releases
-        await chmod(join(OBSCURA_INSTALL_DIR, 'obscura-worker'), 0o755).catch(() => {});
-
-        await execFileAsync(OBSCURA_INSTALL_PATH, ['--version'], { timeout: 5_000 });
-
-        _obscuraAvailable = true;
-        return OBSCURA_INSTALL_PATH;
-    } catch {
-        // Clean up partial artifacts
-        try {
-            await rm(OBSCURA_INSTALL_PATH, { force: true });
-            const tmpTarball = join(OBSCURA_INSTALL_DIR, `${tarball}.downloading`);
-            await rm(tmpTarball, { force: true });
-        } catch { /* best-effort */ }
-
-        _obscuraAvailable = false;
-        return null;
-    }
-}
+let obscuraInstall: Promise<string | null> | undefined;
 
 async function findObscura(path?: string): Promise<string | null> {
     const candidates = path ? [path] : OBSCURA_SEARCH_PATHS;
@@ -179,21 +121,11 @@ async function findObscura(path?: string): Promise<string | null> {
         } catch { continue; }
     }
 
-    // Auto-install if no explicit path was given and not already attempted
-    if (!path && !_obscuraInstallAttempted) {
-        const installed = await installObscura();
-        if (installed) return installed;
-    }
-
-    return null;
-}
-
-async function isObscuraAvailable(path?: string): Promise<boolean> {
-    if (_obscuraAvailable !== null && !path) return _obscuraAvailable;
-    const found = await findObscura(path);
-    const available = found !== null;
-    if (!path) _obscuraAvailable = available;
-    return available;
+    if (path) return null;
+    const asset = obscuraAsset(platform(), arch());
+    if (!asset) return null;
+    obscuraInstall ??= installObscura(asset, OBSCURA_INSTALL_DIR);
+    return obscuraInstall;
 }
 
 async function defuddleExtract(html: string, url: string): Promise<ExtractedContent> {

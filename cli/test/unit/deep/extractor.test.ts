@@ -1,27 +1,12 @@
 vi.mock('dns/promises', () => ({ lookup: vi.fn().mockResolvedValue([{ address: '93.184.216.34', family: 4 }]) }));
 import { describe, expect, it, vi } from 'vitest';
-import { ContentExtractor, obscuraDownloadUrl } from '../../../src/deep/extractor.js';
+import { ContentExtractor } from '../../../src/deep/extractor.js';
 
 const execFileAsync = vi.hoisted(() => vi.fn());
 vi.mock('child_process', async (importOriginal) => {
     const original = await importOriginal<typeof import('child_process')>();
     const execFile = Object.assign(vi.fn(), { [Symbol.for('nodejs.util.promisify.custom')]: execFileAsync });
     return { ...original, execFile };
-});
-
-describe('obscuraDownloadUrl', () => {
-    it.each([
-        'obscura-x86_64-linux.tar.gz',
-        'obscura-aarch64-linux.tar.gz',
-        'obscura-x86_64-macos.tar.gz',
-        'obscura-aarch64-macos.tar.gz',
-    ])('keeps the %s release asset on the GitHub HTTPS endpoint', (tarball) => {
-        const url = new URL(obscuraDownloadUrl(tarball));
-
-        expect(url.protocol).toBe('https:');
-        expect(url.hostname).toBe('github.com');
-        expect(url.pathname).toBe(`/h4ckf0r0day/obscura/releases/latest/download/${tarball}`);
-    });
 });
 
 describe('ContentExtractor', () => {
