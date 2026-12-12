@@ -1459,6 +1459,14 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Task: `TaskFlowDocs/achieved/2026-12-12-linkedom/`
 - Next action: None — completed and archived.
 
+## 修复 Vitest 与相关开发依赖审计记录
+
+- ID: TF-20261212-5e46b1
+- Status: done
+- Goal: 修复 Vitest 与相关开发依赖审计记录
+- Task: `TaskFlowDocs/achieved/2026-12-12-vitest-audit/`
+- Next action: None — completed and archived.
+
 ## 将 CI 与 npm 发布的 GitHub Actions 更新到固定的 Node 24 版本
 
 - ID: TF-20261212-67f65d
