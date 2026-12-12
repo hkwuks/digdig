@@ -1416,16 +1416,10 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## P2：CI 验证 npm 包使用根目录 README：cli/package.json 的 prepack 复
 
 - ID: TF-20261211-0c04b1
-- Status: inbox
-- Priority: P2
-- Owner: Unknown
-- Source: 2026-12-11 审计，用户要求登记
-- Kind: internal
-- Added: 2026-12-11
-- Updated: 2026-12-11
+- Status: done
 - Goal: P2：CI 验证 npm 包使用根目录 README：cli/package.json 的 prepack 复制根目录 README，但现有 CI 不检查实际压缩包；增加打包并比较内容的验证。
-- Task: Not promoted.
-- Next action: Clarify and promote when ready.
+- Task: `TaskFlowDocs/achieved/2026-12-12-npm-readme/`
+- Next action: None — completed and archived.
 
 ## P2：明确网页提取对不可信 URL 的安全边界：默认 fetch 可访问
 
