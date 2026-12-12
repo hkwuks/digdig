@@ -6,7 +6,8 @@
  * on subsequent searches.
  */
 
-import { existsSync, mkdirSync, writeFileSync, readFileSync, rmSync, statSync } from 'fs';
+import { existsSync, mkdirSync, writeFileSync, readFileSync, renameSync, rmSync } from 'fs';
+import { DatabaseSync } from 'node:sqlite';
 import { execFileSync } from 'child_process';
 import { resolve, join, relative, extname, isAbsolute, sep } from 'path';
 import { createHash } from 'crypto';
@@ -30,7 +31,6 @@ const MAX_INDEX_MEMORY_BYTES = 256 * 1024 * 1024;
 const TOKENIZER_VERSION = 'mandarin-lowercase-v1';
 const CHUNK_FORMAT = 2; // Earlier indexes split CRLF plain text as a single paragraph.
 export const INDEX_REFRESH_INTERVAL_MS = 30 * 24 * 60 * 60 * 1000;
-const INDEX_LOCK_STALE_MS = 10 * 60 * 1000;
 
 function createDocumentTokenizer() {
   const tokenizer = createTokenizer();
@@ -68,26 +68,26 @@ export function getIndexPath(rootPath: string): string {
   return join(getDocsDir(), hash);
 }
 
-async function withIndexLock<T>(rootPath: string, action: () => Promise<T>): Promise<T> {
+async function withIndexLock<T>(rootPath: string, action: () => Promise<T>, lockName = '.index-lock.sqlite', mode: 'write' | 'publish' | 'read' = 'write'): Promise<T> {
   const indexPath = getIndexPath(rootPath);
   mkdirSync(indexPath, { recursive: true });
-  const lock = join(indexPath, '.lock');
-  let acquired = false;
+  const guard = new DatabaseSync(join(indexPath, lockName), { timeout: 0 });
   try {
-    try { mkdirSync(lock); }
-    catch {
-      try {
-        if (Date.now() - statSync(lock).mtimeMs > INDEX_LOCK_STALE_MS) rmSync(lock, { recursive: true, force: true });
-        else throw new Error('busy');
-        mkdirSync(lock);
-      } catch {
+    try {
+      guard.exec(mode === 'read' ? 'BEGIN' : mode === 'publish' ? 'BEGIN EXCLUSIVE' : 'BEGIN IMMEDIATE');
+      if (mode === 'read') guard.prepare('SELECT name FROM sqlite_master LIMIT 1').get();
+    }
+    catch (error) {
+      const e = error as { code?: string; errcode?: number };
+      const primaryCode = typeof e.errcode === 'number' ? e.errcode & 255 : 0;
+      if (e.code === 'ERR_SQLITE_ERROR' && (primaryCode === 5 || primaryCode === 6)) {
         throw Object.assign(new Error('Local document index is busy'), { code: 'INDEX_BUSY' });
       }
+      throw error;
     }
-    acquired = true;
     return await action();
   } finally {
-    try { if (acquired) rmSync(lock, { recursive: true, force: true }); } catch { /* best effort */ }
+    guard.close();
   }
 }
 
@@ -210,8 +210,19 @@ async function persistIndex(
   const indexPath = getIndexPath(rootPath);
   mkdirSync(indexPath, { recursive: true });
   const json = await persist(db, 'json') as string;
-  writeFileSync(join(indexPath, 'index.json'), json, 'utf-8');
-  writeFileSync(join(indexPath, 'meta.json'), JSON.stringify(meta, null, 2), 'utf-8');
+  await withIndexLock(rootPath, async () => {
+    const marker = join(indexPath, '.updating');
+    writeFileSync(marker, 'incomplete', 'utf-8');
+    writeFileSync(join(indexPath, 'index.json'), json, 'utf-8');
+    const metaTemp = join(indexPath, 'meta.json.tmp');
+    try {
+      writeFileSync(metaTemp, JSON.stringify(meta, null, 2), 'utf-8');
+      renameSync(metaTemp, join(indexPath, 'meta.json'));
+    } finally {
+      try { rmSync(metaTemp, { force: true }); } catch { /* next rebuild can overwrite it */ }
+    }
+    rmSync(marker);
+  }, '.snapshot-lock.sqlite', 'publish');
   return { indexPath, meta };
 }
 
@@ -221,6 +232,10 @@ export async function buildIndex(
   rootPath: string,
   chunks: ScannedChunk[]
 ): Promise<IndexLocation> {
+  return withIndexLock(rootPath, () => buildIndexUnlocked(rootPath, chunks));
+}
+
+async function buildIndexUnlocked(rootPath: string, chunks: ScannedChunk[]): Promise<IndexLocation> {
   const absRoot = resolve(rootPath);
   const db = await create({
     schema: ORAMA_SCHEMA,
@@ -272,6 +287,10 @@ export async function buildIndexFromBatches(
   batches: Iterable<ScannedChunk[]>,
   memoryBudgetBytes = getIndexMemoryBudget()
 ): Promise<IndexLocation> {
+  return withIndexLock(rootPath, () => buildIndexFromBatchesUnlocked(rootPath, batches, memoryBudgetBytes));
+}
+
+async function buildIndexFromBatchesUnlocked(rootPath: string, batches: Iterable<ScannedChunk[]>, memoryBudgetBytes: number): Promise<IndexLocation> {
   const absRoot = resolve(rootPath);
   const initialHeapBytes = process.memoryUsage().heapUsed;
   const db = await create({
@@ -327,6 +346,10 @@ export async function buildIndexFromScannedFiles(
   memoryBudgetBytes = getIndexMemoryBudget(),
   extensions?: string[]
 ): Promise<IndexLocation> {
+  return withIndexLock(rootPath, () => buildIndexFromScannedFilesUnlocked(rootPath, files, memoryBudgetBytes, extensions));
+}
+
+async function buildIndexFromScannedFilesUnlocked(rootPath: string, files: Iterable<ScannedFile>, memoryBudgetBytes: number, extensions?: string[]): Promise<IndexLocation> {
   const absRoot = resolve(rootPath);
   const db = await create({
     schema: ORAMA_SCHEMA,
@@ -446,7 +469,7 @@ async function refreshIndexUnlocked(rootPath: string): Promise<IndexLocation> {
   const memoryBudgetBytes = getIndexMemoryBudget();
   if (!hasIndex(absRoot, previous) || previous?.partial || !source) {
     const extensions = normalizeExtensions(source?.extensions);
-    return buildIndexFromScannedFiles(absRoot, scanFiles(absRoot, {
+    return buildIndexFromScannedFilesUnlocked(absRoot, scanFiles(absRoot, {
       extensions,
       maxFileSize: Math.min(10 * 1024 * 1024, Math.floor(memoryBudgetBytes / 8)),
     }), memoryBudgetBytes, extensions);
@@ -498,11 +521,21 @@ export async function loadIndex(rootPath: string): Promise<any> {
   return db;
 }
 
+/** Read metadata and index from one generation while publication is excluded. */
+export async function loadIndexSnapshot(rootPath: string): Promise<{ db: any; meta: IndexLocation['meta'] }> {
+  return withIndexLock(rootPath, async () => {
+    const meta = getIndexMeta(rootPath);
+    if (!hasIndex(rootPath, meta)) throw new Error('Index is incomplete');
+    return { meta: meta!, db: await loadIndex(rootPath) };
+  }, '.snapshot-lock.sqlite', 'read');
+}
+
 // ── Index detection ───────────────────────────────────────────────────
 
 export function hasIndex(rootPath: string, meta = getIndexMeta(rootPath)): boolean {
   const indexPath = getIndexPath(rootPath);
   return existsSync(join(indexPath, 'index.json'))
+    && !existsSync(join(indexPath, '.updating'))
     && meta?.tokenizer === TOKENIZER_VERSION && meta.chunkFormat === CHUNK_FORMAT;
 }
 

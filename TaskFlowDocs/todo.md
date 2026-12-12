@@ -1352,3 +1352,25 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 避免重复本地搜索让待审结果的 revision 失效
 - Task: `TaskFlowDocs/achieved/2026-12-02-search-review-p2/`
 - Next action: None — completed and archived.
+
+## P1：本地文档显式索引与自动刷新共用并发保护：doc-index 绕
+
+- ID: TF-20261211-b70057
+- Status: done
+- Goal: P1：本地文档显式索引与自动刷新共用并发保护：doc-index 绕过 refreshIndex 锁，可能并发写入同一索引和元数据。检查 cli/src/commands/doc-index.ts 与 cli/src/deep/local-doc/indexer.ts，并增加跨进程验证；尚未复现。
+- Task: `TaskFlowDocs/achieved/2026-12-11-local-index-concurrency/`
+- Next action: None — completed and archived.
+
+## P2：本地文档索引锁不得仅按十分钟时间判定失效：cli/src/deep
+
+- ID: TF-20261211-584d86
+- Status: done
+- Priority: P2
+- Owner: Unknown
+- Source: 2026-12-11 审计，用户要求登记
+- Kind: defect
+- Added: 2026-12-11
+- Updated: 2026-12-11
+- Goal: P2：本地文档索引锁不得仅按十分钟时间判定失效：cli/src/deep/local-doc/indexer.ts 可能移除仍运行的长任务的锁；核实并发风险并增加长任务覆盖。
+- Task: Not promoted.
+- Next action: 用户已验收；Linux CI 将随草稿 PR 验证。

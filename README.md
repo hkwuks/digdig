@@ -1215,6 +1215,8 @@ Quality output supplies `{id, revision}`. Save the selected objects in `approve.
 
 `doc-index` and `doc-search` enable BM25 full-text search over local documents, with results flowing directly into the session pipeline:
 
+Use local storage for index state. Stop older digdig processes before using a newer version on the same index; different versions do not coordinate index locks. A busy index reports `INDEX_BUSY`.
+
 ```bash
 # Index documents (auto-triggered by doc-search, no separate step needed)
 dg doc-index ./docs

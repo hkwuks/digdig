@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'fs'
 import { execFileSync } from 'child_process';
 import { join, dirname, resolve } from 'path';
 import { tmpdir } from 'os';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'url';
 import { scan, scanBatches, scanFiles } from '../../src/deep/local-doc/scanner.js';
 import { buildIndex, buildIndexFromBatches, buildIndexFromScannedFiles, calculateIndexMemoryBudget, getIndexMeta, getIndexPath, hasIndex, loadIndex, refreshIndex, refreshIndexIfStale } from '../../src/deep/local-doc/indexer.js';
@@ -529,7 +530,8 @@ describe('local-doc searcher', () => {
             const indexedAt = Date.now() - 31 * 24 * 60 * 60 * 1000;
             const meta = JSON.parse(readFileSync(metaPath, 'utf-8'));
             writeFileSync(metaPath, JSON.stringify({ ...meta, indexedAt }), 'utf-8');
-            mkdirSync(join(indexPath, '.lock'));
+            const guard = new DatabaseSync(join(indexPath, '.index-lock.sqlite'), { timeout: 0 });
+            guard.exec('BEGIN IMMEDIATE');
 
             const output = vi.spyOn(console, 'log').mockImplementation(() => undefined);
             try {
@@ -539,6 +541,7 @@ describe('local-doc searcher', () => {
                 });
             } finally {
                 output.mockRestore();
+                guard.close();
             }
         });
     });
