@@ -1442,3 +1442,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 拆分 Parallel CLI 发现集成测试，修复 Windows 默认测试超时
 - Task: `TaskFlowDocs/achieved/2026-12-12-parallel-windows/`
 - Next action: None — completed and archived.
+
+## 升级可消除运行时 CSS 解析依赖审计记录的 linkedom
+
+- ID: TF-20261212-f160f2
+- Status: done
+- Goal: 升级可消除运行时 CSS 解析依赖审计记录的 linkedom
+- Task: `TaskFlowDocs/achieved/2026-12-12-linkedom/`
+- Next action: None — completed and archived.
