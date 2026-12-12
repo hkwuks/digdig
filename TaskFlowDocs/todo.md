@@ -1435,6 +1435,14 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Task: Not promoted.
 - Next action: 已核对 CLI、Agent 及服务网络边界并补足中英文 README 与项目 Skill。
 
+## 修正双语 README 中 JSON 文件与 stdin 参数的说明
+
+- ID: TF-20261212-24ccc0
+- Status: done
+- Goal: 修正双语 README 中 JSON 文件与 stdin 参数的说明
+- Task: `TaskFlowDocs/achieved/2026-12-12-stdin-readme/`
+- Next action: None — completed and archived.
+
 ## 拆分 Parallel CLI 发现集成测试，修复 Windows 默认测试超时
 
 - ID: TF-20261212-38f121

@@ -871,7 +871,7 @@ dg 会优先查找 `PATH`、`~/.local/bin/obscura` 或 `/usr/local/bin/obscura` 
 | `dg graph-drill <session>` | 追踪特定关系 |
 | `dg graph-traverse <session>` | 遍历推理路径 |
 | `dg graph-obfuscate <session>` | 列出混淆候选 |
-| `dg results-add <session> --kind <search|extracted> --data-file <path>` | 从会话专属 UTF-8 JSON 导入外部搜索或已提取正文；所有接收 JSON 的命令都同时支持 `--data-stdin` |
+| `dg results-add <session> --kind <search\|extracted> --data-file <path>` | 导入外部搜索结果或网页正文。通过管道传入 JSON 时改用 `--data-stdin`。 |
 | `dg results-pending <session> [--limit <n>]` | 以 JSON 列出待提取候选 |
 | `dg doc-index <path>` | 索引本地文档（用于 BM25 搜索） |
 | `dg doc-search <session> <query> --path <path>` | 搜索已索引文档并将结果注入会话 |
@@ -1181,19 +1181,20 @@ dg results-add <session-name> --kind search --tool exa --query "async runtime" `
 
 ### 结构化 JSON 输入
 
-所有结构化写入都必须使用 `.digdig/sessions/<session-name>/agent-inputs/` 下的 UTF-8 JSON 文件。这样可避免 PowerShell 转义和 Windows 命令行长度限制，隔离并发会话，并为每次写入留下可检查的输入。CLI 会拒绝内联 JSON 及会话外文件。
+每次写入选择一种 UTF-8 JSON 来源。可以传入所属会话的 `agent-inputs/` 目录下的文件，也可以通过标准输入传入一个 JSON 文档。两种方式都接受 UTF-8 BOM。CLI 会拒绝会话外的文件路径和命令行内联 JSON。
 
-| 用途 | 必需的文件选项 |
-|---|---|
-| 外部搜索或已提取正文 | `results-add --data-file <path>` |
-| 图谱实体/边 | `graph-add --data-file <path>` |
-| 审批、跳过、恢复选择 | `--approve-file` / `--skip-file` / `--unskip-file <path>` |
-| 单条/批量陈述 | `claim-add --claim-file` / `--claims-file <path>` |
-| 证据核验 | `evidence-verify --evidence-file <path>` |
+| 用途 | 文件 | 标准输入 |
+|---|---|---|
+| 导入外部搜索结果或网页正文（`results-add`） | `--data-file <path>` | `--data-stdin` |
+| 写入图谱实体或边（`graph-add`） | `--data-file <path>` | `--data-stdin` |
+| 审批、跳过或恢复选择（`--quality`） | `--approve-file <path>` / `--skip-file <path>` / `--unskip-file <path>` | `--approve-stdin` / `--skip-stdin` / `--unskip-stdin` |
+| 添加单条或批量陈述（`claim-add`） | `--claim-file <path>` / `--claims-file <path>` | `--claim-stdin` / `--claims-stdin` |
+| 证据核验（`evidence-verify`） | `--evidence-file <path>` | `--evidence-stdin` |
+| 记录来源独立性（`source-relations`） | `--data-file <path>` | `--data-stdin` |
 
-文件必须是 UTF-8（允许 UTF-8 BOM）。缺失、非法、跨会话或会话目录外的输入会在状态变更前失败。CLI 不会自动删除 Agent 输入文件；只有显式执行 `session-delete` 才会删除整个会话。
+格式错误的输入会在状态变更前失败。输入文件保留在会话中，直到你删除文件或会话。示例见[宿主结果导入说明](skills/digdig/references/importing-agent-results.md)。
 
-质量输出会返回 `{id, revision}`。将选中的对象保存到 `approve.json`，再传给 `--approve-file`；不可复用过期版本号。
+质量输出会返回 `{id, revision}`。可把选中的对象数组保存到文件并使用 `--approve-file`，也可用管道传给 `--approve-stdin`。请使用本次质量输出中的版本号。
 
 陈述和证据也应使用同一目录，例如：
 
@@ -1377,4 +1378,4 @@ digdig 的深度搜索工作流（会话积累、可数覆盖事实、知识图�
 
 ## 本地反馈日志
 
-日志默认关闭；在配置文件设置 `"feedbackLogging": true` 可记录搜索及正文抽取的关键阶段。文件位于用户主目录 `digdig/logs/feedback.jsonl`，每个文件最多 10 MiB，保留当前文件及 4 个轮转文件。日志只保存在本地，请检查后手动提供，不会自动上传。日志包含固定的阶段、时间、耗时、数量、提供商或抽取方法和错误类别，不包含查询、网址、正文、路径、凭据或原始异常。异步写入在异常退出或并发争用时可能丢失事件。进程崩溃留下 `.feedback.lock` 时，确认无其他日志写入进程后可手动删除。更多用法见 CLI README。
+日志默认关闭；在配置文件设置 `"feedbackLogging": true` 可记录搜索及正文抽取的关键阶段。文件位于用户主目录 `digdig/logs/feedback.jsonl`，每个文件最多 10 MiB，保留当前文件及 4 个轮转文件。日志只保存在本地，请检查后手动提供，不会自动上传。日志包含固定的阶段、时间、耗时、数量、提供商或抽取方法和错误类别，不包含查询、网址、正文、路径、凭据或原始异常。异步写入在异常退出或并发争用时可能丢失事件。进程崩溃留下 `.feedback.lock` 时，确认无其他日志写入进程后可手动删除。
