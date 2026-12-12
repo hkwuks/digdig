@@ -885,7 +885,7 @@ dg first checks for an installed Obscura on `PATH`, at `~/.local/bin/obscura`, o
 | `dg graph-drill <session>` | Follow specific relations |
 | `dg graph-traverse <session>` | Traverse reasoning paths |
 | `dg graph-obfuscate <session>` | List obfuscation candidates |
-| `dg results-add <session> --kind <search|extracted> --data-file <path>` | Import external discovery or extracted bodies from session-scoped UTF-8 JSON; every JSON-input command also accepts `--data-stdin` |
+| `dg results-add <session> --kind <search\|extracted> --data-file <path>` | Import external search results or page bodies. Use `--data-stdin` to pipe the JSON into this command. |
 | `dg results-pending <session> [--limit <n>]` | List candidates awaiting extraction as JSON |
 | `dg doc-index <path>` | Index local documents for BM25 search |
 | `dg doc-search <session> <query> --path <path>` | Search indexed docs and inject results into session |
@@ -1198,19 +1198,20 @@ Use `dg results-pending <session> --limit 20` to read candidate IDs, titles, URL
 
 ### Structured JSON Input
 
-All structured writes use a UTF-8 JSON file under `.digdig/sessions/<session-name>/agent-inputs/`. This avoids PowerShell quoting and Windows command-line length limits, keeps concurrent sessions isolated, and gives each command one inspectable input artifact. The CLI rejects inline JSON and files outside the owning session.
+For each write, choose one source for your UTF-8 JSON. Pass a file under the owning session's `agent-inputs/` directory or pipe a single JSON document to stdin. Both accept a UTF-8 BOM. File paths outside the owning session and inline JSON arguments are rejected.
 
-| Command | Required file option |
-|---|---|
-| External search or extracted bodies | `results-add --data-file <path>` |
-| Graph entities/edges | `graph-add --data-file <path>` |
-| Approval, skip, restore selections | `--approve-file` / `--skip-file` / `--unskip-file <path>` |
-| One/batch Claim | `claim-add --claim-file` / `--claims-file <path>` |
-| Evidence verification | `evidence-verify --evidence-file <path>` |
+| Operation | File | Standard input |
+|---|---|---|
+| Import search results or page bodies (`results-add`) | `--data-file <path>` | `--data-stdin` |
+| Add graph entities or edges (`graph-add`) | `--data-file <path>` | `--data-stdin` |
+| Approve, skip or restore selections (`--quality`) | `--approve-file <path>` / `--skip-file <path>` / `--unskip-file <path>` | `--approve-stdin` / `--skip-stdin` / `--unskip-stdin` |
+| Add one claim or a batch (`claim-add`) | `--claim-file <path>` / `--claims-file <path>` | `--claim-stdin` / `--claims-stdin` |
+| Verify evidence (`evidence-verify`) | `--evidence-file <path>` | `--evidence-stdin` |
+| Record source independence (`source-relations`) | `--data-file <path>` | `--data-stdin` |
 
-The file must be UTF-8 (a UTF-8 BOM is accepted). Missing, malformed, cross-session, or out-of-directory input fails before state changes. The CLI never deletes Agent input files automatically; `session-delete` removes the entire session only when explicitly requested.
+Malformed input fails before state changes. The CLI keeps input files with their session until you delete them or the session. See [Importing Agent results](skills/digdig/references/importing-agent-results.md) for examples.
 
-Quality output supplies `{id, revision}`. Save the selected objects in `approve.json` and pass `--approve-file`; never reuse a stale revision.
+Quality output supplies `{id, revision}`. Save the selection array and pass `--approve-file`, or pipe the array to `--approve-stdin`. Use the revision from the current quality output.
 
 ### Local Document Search
 
