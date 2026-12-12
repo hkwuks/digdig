@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { config } from '../../src/config.js';
 import { runCli } from '../../src/runCli.js';
 import { runExtract } from '../../src/commands/extract.js';
+import { ContentExtractor } from '../../src/deep/extractor.js';
 import { withSessionWrite } from '../../src/deep/session-store.js';
 import { appendSessionResults, approveAndInjectResults, getPendingExtractionResults, initSessionDir, loadSessionGraph, loadSessionResults } from '../../src/deep/session.js';
 import { resolveStateRoot } from '../../src/legacy.js';
@@ -174,6 +175,75 @@ it.each([
         details: { retryAt, retryAfterMs: retryAt - retryReference },
     });
 }, 15000);
+
+it('stops dispatching Jina batches after 429 and keeps unsent URLs out of failure accounting', async () => {
+    vi.mocked(resolveStateRoot).mockReturnValue(dir);
+    const urls = Array.from({ length: 12 }, (_, index) => `https://93.184.216.34/article-${index}`);
+    initSessionDir(dir);
+    appendSessionResults(dir, urls.map(url => ({ url, title: 'Article' })));
+    let attempts = 0;
+    const request = vi.fn(async (_url: string) => {
+        const retryAfter = attempts++ === 0 ? '20' : '60';
+        return new Response('', { status: 429, headers: { 'Retry-After': retryAfter } });
+    });
+    vi.stubGlobal('fetch', request);
+
+    await runCli(['extract', '--jina', '--session', dir, '--urls', urls.join(',')], {} as never);
+    expect(request.mock.calls.map(([url]) => url)).toEqual(urls.slice(0, 3).map(url => `https://r.jina.ai/${url}`));
+    expect(process.exitCode).toBe(1);
+    const { error } = JSON.parse(String(vi.mocked(console.log).mock.lastCall![0]));
+    expect(error).toMatchObject({
+        code: 'JINA_RATE_LIMITED', retryable: true, details: {
+            failed: urls.slice(0, 3),
+            deferred: urls.slice(3),
+            stats: { total: 12, success: 0, failed: 3, deferred: 9 },
+            retryAfterMs: 60_000,
+        },
+    });
+    expect(getPendingExtractionResults(dir).map(result => result.url)).toEqual(urls);
+    const stored = loadSessionResults(dir);
+    expect(stored.every(result => result.failureCount === undefined)).toBe(true);
+    expect(stored.slice(3).every(result => result.lastFailure === undefined)).toBe(true);
+});
+
+it('stops only Jina fallback after an unscheduled 429, including a slower page in the same group', async () => {
+    vi.mocked(resolveStateRoot).mockReturnValue(dir);
+    const urls = ['limited', 'slow', 'local', 'later'].map(page => `https://93.184.216.34/${page}`);
+    initSessionDir(dir);
+    appendSessionResults(dir, urls.map(url => ({ url, title: 'Article' })));
+    const { promise: firstJinaResponse, resolve: releaseSlowPage } = Promise.withResolvers<void>();
+    const requests: string[] = [];
+    const body = 'Local indexing improves retrieval and speeds up database queries. '.repeat(25);
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+        const url = String(input);
+        requests.push(url);
+        if (url === urls[2]) {
+            return new Response(`<html><body><article><p>${body}</p></article></body></html>`, {
+                headers: { 'content-type': 'text/html' },
+            });
+        }
+        if (url === urls[1]) await firstJinaResponse;
+        if (url.startsWith('https://r.jina.ai/')) {
+            setImmediate(releaseSlowPage);
+            return new Response('', { status: 429 });
+        }
+        return new Response('', { status: 503 });
+    }));
+
+    expect(await runExtract(new ContentExtractor({ jinaApiKey: 'fixture', concurrency: 2 }), { session: dir })).toBe(0);
+    expect(requests.filter(url => url.startsWith('https://r.jina.ai/'))).toEqual([`https://r.jina.ai/${urls[0]}`]);
+    const { data } = JSON.parse(String(vi.mocked(console.log).mock.lastCall![0]));
+    expect(data).toMatchObject({
+        extracted: [{ url: urls[2] }],
+        failed: [urls[0]],
+        deferred: [urls[1], urls[3]],
+        stats: { total: 4, success: 1, failed: 1, deferred: 2 },
+    });
+    expect(data.rateLimit.retryAt).toBeUndefined();
+    expect(getPendingExtractionResults(dir).map(result => result.url)).toEqual([urls[0], urls[1], urls[3]]);
+    expect(loadSessionResults(dir).filter(result => data.deferred.includes(result.url)).every(result =>
+        result.lastFailure === undefined && result.failureCount === undefined)).toBe(true);
+});
 
 it.each([[1, 1], [10, 10], [20, 20], [32, 20]])('sends limit %i to Jina in one request capped at %i', async (limit, effective) => {
     const rows = Array.from({ length: 23 }, (_, i) => ({ url: 'https://p.test/' + i, title: 'Page ' + i, content: 'Result number ' + i }));
