@@ -1408,16 +1408,10 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## P2：核实并加强 Obscura 自动下载的完整性保障：cli/src/deep/extra
 
 - ID: TF-20261211-06577d
-- Status: inbox
-- Priority: P2
-- Owner: Unknown
-- Source: 2026-12-11 审计，用户要求登记
-- Kind: internal
-- Added: 2026-12-11
-- Updated: 2026-12-11
+- Status: done
 - Goal: P2：核实并加强 Obscura 自动下载的完整性保障：cli/src/deep/extractor.ts 下载 latest 资产后解压执行但未固定版本或校验摘要；评估可信摘要或改由用户安装。
-- Task: Not promoted.
-- Next action: Clarify and promote when ready.
+- Task: `TaskFlowDocs/achieved/2026-12-12-extract-trust/`
+- Next action: None — completed and archived.
 
 ## P2：CI 验证 npm 包使用根目录 README：cli/package.json 的 prepack 复
 
@@ -1436,13 +1430,13 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## P2：明确网页提取对不可信 URL 的安全边界：默认 fetch 可访问
 
 - ID: TF-20261211-156a8c
-- Status: inbox
+- Status: done
 - Priority: P2
 - Owner: Unknown
 - Source: 2026-12-11 审计，用户要求登记
 - Kind: internal
 - Added: 2026-12-11
-- Updated: 2026-12-11
+- Updated: 2026-12-12
 - Goal: P2：明确网页提取对不可信 URL 的安全边界：默认 fetch 可访问本机或内网并跟随重定向；评估面向 Agent 或服务的使用场景及内网页面需求，再决定限制或文档说明。
 - Task: Not promoted.
-- Next action: Clarify and promote when ready.
+- Next action: 已核对 CLI、Agent 及服务网络边界并补足中英文 README 与项目 Skill。

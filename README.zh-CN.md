@@ -812,27 +812,15 @@ LLM 在宣布成功前应执行这些检查：`docker compose ps`（SearXNG + Va
 
 ### Obscura（可选 — 用于 JS 密集页面）
 
-[dg extract](#-使用指南) 默认使用 **Defuddle + linkedom** 进行轻量级内容提取。当页面需要 JavaScript 渲染（SPA、动态内容）时，可启用 [Obscura](https://github.com/h4ckf0r0day/obscura) 作为回退。使用 `--obscura` 且本机缺少二进制文件时，digdig 会从官方 GitHub HTTPS 下载入口自动下载对应平台的发布包：
+[dg extract](#-使用指南) 默认使用 **Defuddle + linkedom** 提取正文。页面需要 JavaScript 渲染时，可启用 [Obscura](https://github.com/h4ckf0r0day/obscura) 作为回退。
 
 ```bash
-# Linux x86_64
-curl -LO https://github.com/h4ckf0r0day/obscura/releases/latest/download/obscura-x86_64-linux.tar.gz
-tar xzf obscura-x86_64-linux.tar.gz
-cp obscura ~/.local/bin/
-
-# macOS Apple Silicon
-curl -LO https://github.com/h4ckf0r0day/obscura/releases/latest/download/obscura-aarch64-macos.tar.gz
-tar xzf obscura-aarch64-macos.tar.gz
-cp obscura /usr/local/bin/
-
-# Docker
-docker run -d --name obscura -p 127.0.0.1:9222:9222 h4ckf0r0day/obscura
-
-# 验证
-obscura --version
+dg extract --urls "https://example.com" --obscura
 ```
 
-无需额外 npm 依赖 — Obscura 通过 CLI 调用。自动检测 `PATH`、`~/.local/bin/obscura` 或 `/usr/local/bin/obscura`。
+在 Linux 和 macOS（x64 或 ARM64）上，需要回退且本机还没有 Obscura 时，dg 可以自动安装固定的 [Obscura 发布版本](https://github.com/h4ckf0r0day/obscura/releases/tag/v0.2.9)。digdig 内置对应安装包的 SHA-256 摘要，校验通过后才解包或执行。安装结果按版本保存在 `~/.local/share/digdig/obscura/` 下。
+
+dg 会优先查找 `PATH`、`~/.local/bin/obscura` 或 `/usr/local/bin/obscura` 上已有的程序。也可在 `--obscura` 之外加上 `--obscura-path`，指定自行管理的可信程序。
 
 ---
 
@@ -1264,7 +1252,6 @@ dg doc-search <session-name> "关键词" --path ./docs
 ### 已知限制
 
 - 会话结果和图谱写入使用会话级锁加事务。Claim、Evidence、Verdict、Review 都在同一个 `session.sqlite` 里，一次 `evidence-verify` 在单个事务内写完这四张表，不涉及多文件。
-- URL 提取不构成 SSRF 安全边界，只应处理受信任的公开 URL。
 - 本地文档扫描尚未定义符号链接的遍历边界或循环保护策略。
 - 使用旧版分段方式生成的本地文档索引会在下次索引搜索时重建。会话中已保存的证据保留原文。
 - 索引重建会直接覆盖当前持久化文件；进程中断或磁盘故障后可能需要重新建立索引。
@@ -1274,6 +1261,10 @@ dg doc-search <session-name> "关键词" --path ./docs
 ## 🏗️ 架构
 
 ### 内容提取
+
+**URL 信任和网络访问。** 本地抓取和可选的 Obscura 浏览器都能访问 CLI 所在网络可达的目标，包括内网和重定向后的目的地。操作者可以提取自己信任且有权访问的内网页面。Agent 默认应使用可信的公开 URL，访问内网前需得到明确授权。外部提供商会收到所选 URL，请避免将内网链接和带凭据的 URL 交给外部服务。
+
+如果把提取能力做成接收其他用户 URL 的服务，请在网络层限制可达目标。把抓取器和浏览器的出站连接限制到允许的目标，覆盖重定向和页面子资源，并隔离工作进程不需要的内部服务和凭据。
 
 `dg extract` 使用多层提取策略：
 
