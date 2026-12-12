@@ -1111,6 +1111,8 @@ dg --session <session-name> --queries "tokio vs async-std,benchmark 2026" --redu
 | `dg session-delete <session-name>` | 删除指定会话 |
 | `dg session-delete --older <hours>` | 删除超过指定小时的旧会话 |
 
+`--older` 接受正的有限小时数（可为小数），不能与会话名称同时使用。正在使用的会话不会被删除；批量删除会继续处理其他符合条件的会话，并在错误详情中报告 `busyNames`、`deletedNames` 和其他失败项。会话目录旁的 `.digdig-session-*.sqlite` 文件用于协调进程，请勿在有进程使用会话时移除。旧版 digdig 不使用这些保护；共享会话前请先停止旧版进程。
+
 **会话路径解析：**
 - 纯名称（如 `my-session`）→ `.digdig/sessions/my-session`
 - 完整路径（如 `/custom/path/session`）→ 直接使用
@@ -1263,6 +1265,8 @@ dg doc-search <session-name> "关键词" --path ./docs
 ### 内容提取
 
 `dg extract` 使用多层提取策略：
+
+默认的本地 HTML 抓取在响应正文超过 5 MiB 时立即停止，报告错误，并且不会对该 URL 调用其他回退提取器。
 
 1. **Defuddle + linkedom**（默认，轻量）— 使用 linkedom 解析原始 HTML，通过 Defuddle 提取可读内容。速度快，无需浏览器。
 2. **Obscura**（JS 渲染回退）— 当 Defuddle 提取内容过少（< 50 字符）时，Obscura 使用 V8 JS 引擎渲染页面并重新提取。使用 `--obscura` 启用。

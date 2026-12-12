@@ -111,6 +111,8 @@ Extract full article content from web pages. Use `--obscura` as a fallback for J
 
 A batch succeeds when at least one URL is extracted; inspect `failed` and any `rateLimit` details for the remaining URLs. If every URL fails, the command returns an error and a nonzero exit status.
 
+The default local HTML fetch stops at 5 MiB of response body bytes; a size-limit error does not invoke a fallback for that URL. Session deletion skips active sessions and reports their names in `busyNames`.
+
 ```bash
 dg extract --urls "https://example.com/a,https://example.com/b"
 dg extract --session <session-name>

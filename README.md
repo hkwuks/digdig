@@ -1128,6 +1128,8 @@ Deciding which aspects are covered and which are missing is the Agent's job. `dg
 
 `--older` accepts a positive finite number of hours (including fractions) and cannot be combined with session names.
 
+Active sessions are not deleted. Batch deletion continues with other eligible sessions and reports `busyNames`, `deletedNames` and any failures in the error details. Session use is coordinated through persistent `.digdig-session-*.sqlite` files beside session directories; do not remove these guard files while processes may be using the sessions. Stop older digdig processes before sharing a session with this version, since older versions do not use these guards.
+
 **Session Path Resolution:**
 - Pure name (e.g., `my-session`) → `.digdig/sessions/my-session`
 - Full path (e.g., `/custom/path/session`) → used as-is
@@ -1271,6 +1273,8 @@ The search response includes `freshness`, `refreshed`, and `indexedAt` (Unix mil
 ### Content Extraction
 
 `dg extract` uses a multi-tier extraction strategy:
+
+The default local HTML fetch stops at 5 MiB of response body bytes. If the limit is exceeded, extraction reports an error and does not invoke a fallback for that URL.
 
 1. **Defuddle + linkedom** (default, lightweight) — Parses raw HTML with linkedom, extracts readable content with Defuddle. Fast, no browser needed.
 2. **Obscura** (JS rendering fallback) — When Defuddle extracts too little content (< 50 chars), Obscura renders the page with V8 JS engine and re-extracts. Use `--obscura` to enable.
