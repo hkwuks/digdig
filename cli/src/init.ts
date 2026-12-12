@@ -151,6 +151,7 @@ export async function initConfig(): Promise<number> {
     }
 
     console.log('\n--- Direct search providers (optional) ---');
+    console.log('Parallel MCP is keyless. Select it with dg -e parallel "<query>" (subject to Allowed engines).');
     console.log('Enter keys to save in digdig.config.json. Skip services you use through your Agent host.');
     const summary = { ...config };
     for (const provider of EXTERNAL_PROVIDERS) {

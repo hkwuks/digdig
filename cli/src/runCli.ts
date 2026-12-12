@@ -2,6 +2,7 @@ import { installedFirecrawlStatus, installedFirecrawlSearch } from './deep/insta
 import { installedTavilySearch, installedTavilyStatus } from './deep/installed-tavily.js';
 import { directFilters, isTimeRange, type FilterKey, type NativeParams, type SearchFilters } from './search-filters.js';
 import { externalSearch, searchLimits } from './external-search.js';
+import { parallelSearch, PARALLEL_MAX_RESULTS } from './parallel-search.js';
 import { feedbackLog, feedbackError } from './feedback-log.js';
 /**
  * SearXNG CLI - CLI Runner (Commander-based)
@@ -18,7 +19,7 @@ import { SearXNGService, SearchOptions, SearchResult, SearchResponse, assertSear
 import { SessionStateError } from './deep/session-lock.js';
 import { createSuccessEnvelope, createErrorEnvelope } from './protocol.js';
 import { SearchError } from './errors.js';
-import { config, EXTERNAL_PROVIDERS, type ExternalProvider } from './config.js';
+import { config, EXTERNAL_PROVIDERS as KEYED_PROVIDERS } from './config.js';
 import { OllamaService, MAX_RESULTS as OLLAMA_MAX_RESULTS } from './ollama-service.js';
 import { DeepSeekService, MAX_RESULTS as DEEPSEEK_MAX_RESULTS } from './deepseek-service.js';
 import { initConfig } from './init.js';
@@ -362,6 +363,9 @@ function formatSessionReportAsMarkdown(data: any): string {
     return lines.join('\n');
 }
 
+const EXTERNAL_PROVIDERS = [...KEYED_PROVIDERS, 'parallel'] as const;
+type ExternalProvider = typeof EXTERNAL_PROVIDERS[number];
+
 /**
  * Search providers reachable through `--engines` magic words. Each is selected
  * by placing its name in the engine list; every other name goes to SearXNG.
@@ -383,16 +387,18 @@ const PROVIDER_IMPLS: Record<ExternalProvider, {
     tavily: { maxResults: searchLimits.tavily, search: (query, limit, params) => externalSearch('tavily', config.tavilyApiKey, query, limit, params) },
     firecrawl: { maxResults: searchLimits.firecrawl, search: (query, limit, params) => externalSearch('firecrawl', config.firecrawlApiKey, query, limit, params) },
     jina: { maxResults: searchLimits.jina, search: (query, limit, params) => externalSearch('jina', config.jinaApiKey, query, limit, params) },
+    parallel: { maxResults: PARALLEL_MAX_RESULTS, search: (query, limit) => parallelSearch(query, limit, pkg.version, config) },
 };
 
 const hostSearchHint = 'If your Agent host offers the requested source, call its search tool. To save those results, pipe them to dg results-add <session> --kind search --tool <tool> --query "<query>" --data-stdin.';
 
 async function configuredExternalProviders() {
-    const providers = EXTERNAL_PROVIDERS.filter(p => config[`${p}ApiKey`]);
+    const providers: ExternalProvider[] = KEYED_PROVIDERS.filter(p => config[`${p}ApiKey`]);
     const tavilyCli = await installedTavilyStatus();
     const firecrawlCli = await installedFirecrawlStatus();
     if (!providers.includes('firecrawl') && firecrawlCli === 'authenticated') providers.push('firecrawl');
     if (!providers.includes('tavily') && (tavilyCli === 'authenticated' || tavilyCli === 'keyless')) providers.push('tavily');
+    if (!config.allowedEngines.length || config.allowedEngines.includes('parallel')) providers.push('parallel');
     const details = EXTERNAL_PROVIDERS.map(provider => ({
         provider, configured: providers.includes(provider), access: providers.includes(provider) ? 'unverified' as const : 'not_configured' as const,
         ...(provider === 'tavily' ? { cliStatus: tavilyCli } : provider === 'firecrawl' ? { cliStatus: firecrawlCli } : {}),
@@ -435,7 +441,7 @@ function summarizeAttempts(attempts: SearchAttempt[], returnedKeys: Set<string>)
 interface ProviderSearchPlan {
     tavilyCli: boolean;
     firecrawlCli: boolean;
-    /** Selected providers whose API key is present, in a stable order. */
+    /** Selected providers available to the CLI, in a stable order. */
     usable: ExternalProvider[];
     /** Providers named in `--engines` that the caller cannot reach. */
     unconfigured: ExternalProvider[];
@@ -445,7 +451,7 @@ interface ProviderSearchPlan {
 
 function planProviderSearch(engines: string[], tavilyCli = false, firecrawlCli = false): ProviderSearchPlan {
     const selected = EXTERNAL_PROVIDERS.filter(p => engines.includes(p));
-    const usable = selected.filter(p => config[`${p}ApiKey`] || (p === 'tavily' && tavilyCli) || (p === 'firecrawl' && firecrawlCli));
+    const usable = selected.filter(p => p === 'parallel' || config[`${p}ApiKey`] || (p === 'tavily' && tavilyCli) || (p === 'firecrawl' && firecrawlCli));
     return {
         tavilyCli, firecrawlCli,
         usable,
@@ -471,7 +477,7 @@ async function searchOneQuery(
     const attempts: SearchAttempt[] = [];
     const limitNotes: LimitNote[] = [];
     for (const provider of plan.usable) {
-        const { params, forwarded } = directFilters(provider, searchOptions);
+        const { params, forwarded } = provider === 'parallel' ? { params: {}, forwarded: [] } : directFilters(provider, searchOptions);
         const started = Date.now();
         feedbackLog('provider', 'start', { provider });
         try {
@@ -921,7 +927,7 @@ export function createProgram(argv: string[] = []): Command {
         .description('dg (digdig) - Web Search Tool (SearXNG, Ollama, DeepSeek)')
         .version(pkg.version)
         .argument('[query]', 'Search query')
-        .option('-e, --engines <engines>', `Comma-separated list of search engines; "${EXTERNAL_PROVIDERS.join('"/"')}" route to non-SearXNG providers`)
+        .option('-e, --engines <engines>', `Comma-separated list of search engines; "${EXTERNAL_PROVIDERS.join('"/"')}" route to non-SearXNG providers (Parallel MCP is keyless)`)
         .option('-c, --categories <cats>', 'Comma-separated list of categories')
         .option('-l, --limit <n>', 'Maximum number of results', parseLimit)
         .option('-p, --page <n>', 'Page number (SearXNG starts here and fetches more if needed)', parseLimit)
@@ -1669,7 +1675,7 @@ export async function runCli(args: string[], service: SearXNGService): Promise<n
 
         if (opts.enginesList) {
             try {
-                const serverEngines = await service.getEngines();
+                const serverEngines = (await service.getEngines()).filter(engine => engine !== 'parallel');
                 const { providers: configuredProviders, tavilyCli, details } = await configuredExternalProviders();
 
                 // Both empty is a legitimate-looking but useless answer: nothing
