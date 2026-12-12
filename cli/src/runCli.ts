@@ -1080,7 +1080,7 @@ Examples:
         .argument('<query>', 'Search query')
         .description('Search local documents and inject results into session')
         .requiredOption('--path <path>', 'Document path to search')
-        .option('-k, --top <n>', 'Top-K results', val => parseInt(val, 10), 10)
+        .option('-k, --top <n>', 'Top-K results', parseLimit, 10)
         .option('--boost <field:w,...>', 'Field weights (e.g. title:3,headings:2,content:1)', 'title:3,headings:2,content:1')
         .addHelpText('after', `
 Examples:

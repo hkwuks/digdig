@@ -21,6 +21,7 @@ function failureFrom(content: ExtractedContent): ResultFailure | undefined {
             code: 'tool',
             message: content.error,
             retryable: content.retryable,
+            rateLimited: content.rateLimited,
             retryAfterMs: content.retryAfterMs,
             retryAt: content.retryAt,
         };
@@ -97,7 +98,8 @@ async function runExtractInner(extractor: ContentExtractor, options: ExtractOpti
         const session = sessionDir ? recordExtractionOutcome(sessionDir, outcomes, pendingIds) : undefined;
         const failures = outcomes.filter((outcome): outcome is { url: string; failure: ResultFailure } => 'failure' in outcome);
         const failed = failures.map(outcome => outcome.url);
-        const rateLimited = failures.find(outcome => outcome.failure.retryAfterMs !== undefined);
+        const rateLimited = failures.find(outcome => outcome.failure.rateLimited && outcome.failure.retryAfterMs !== undefined)
+            ?? failures.find(outcome => outcome.failure.rateLimited);
         const stats = { total: urls.length, success: extracted.length, failed: failed.length };
         if (rateLimited && extracted.length === 0) {
             console.log(JSON.stringify(createErrorEnvelope(

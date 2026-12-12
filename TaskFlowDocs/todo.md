@@ -1490,3 +1490,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 会话批量提取应跳过已标为不可重试的页面，并保留显式 URL 重试入口
 - Task: `TaskFlowDocs/achieved/2026-12-12-session-extract-retry/`
 - Next action: None — completed and archived.
+
+## 修复本地搜索 top 与导入 URL 的参数校验，以及 Jina HTTP 429 限
+
+- ID: TF-20261212-2ae10c
+- Status: done
+- Goal: 修复本地搜索 top 与导入 URL 的参数校验，以及 Jina HTTP 429 限流回执和重试预算
+- Task: `TaskFlowDocs/achieved/2026-12-12-cli-input-rate-limit/`
+- Next action: None — completed and archived.

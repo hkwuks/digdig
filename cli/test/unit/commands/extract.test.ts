@@ -141,7 +141,7 @@ describe('runExtract', () => {
   it('returns a retryable error with the Jina retry schedule', async () => {
     const extractor = { extractBatch: vi.fn().mockResolvedValue([{
       url: 'https://example.com/article', title: '', content: '', excerpt: '', length: 0, extractedAt: 1,
-      error: 'Jina Reader rate limit reached', retryAfterMs: 3000, retryAt: 4000,
+      error: 'Jina Reader rate limit reached', rateLimited: true, retryAfterMs: 3000, retryAt: 4000,
     }]) } as any;
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
 
@@ -168,7 +168,7 @@ describe('runExtract', () => {
     appendSessionResults(sessionDir, urls.map(url => ({ url, title: url, origins: [{ tool: 'sxng', query: 'q' }] })));
     const extractor = { extractBatch: vi.fn().mockResolvedValue([
       { url: urls[0], title: 'Ok', content: 'Body', excerpt: '', length: 4, extractedAt: 1 },
-      { url: urls[1], title: '', content: '', excerpt: '', length: 0, extractedAt: 1, error: 'Jina Reader rate limit reached', retryAfterMs: 3000, retryAt: 4000 },
+      { url: urls[1], title: '', content: '', excerpt: '', length: 0, extractedAt: 1, error: 'Jina Reader rate limit reached', rateLimited: true, retryAfterMs: 3000, retryAt: 4000 },
     ]) } as any;
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     expect(await runExtract(extractor, { urls, jina: true, session: sessionDir })).toBe(0);
@@ -203,7 +203,7 @@ describe('runExtract', () => {
     appendSessionResults(sessionDir, [{ url, title: 'Limited', origins: [{ tool: 'sxng', query: 'q' }] }]);
     const extractor = { extractBatch: vi.fn().mockResolvedValue([{
       url, title: '', content: '', excerpt: '', length: 0, extractedAt: 1,
-      error: 'Jina Reader rate limit reached', retryAfterMs: 3000, retryAt: 4000,
+      error: 'Jina Reader rate limit reached', rateLimited: true, retryAfterMs: 3000, retryAt: 4000,
     }]) } as any;
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
 

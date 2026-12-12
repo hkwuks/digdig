@@ -6,10 +6,15 @@ import { config } from '../../src/config.js';
 import { runCli } from '../../src/runCli.js';
 import { runExtract } from '../../src/commands/extract.js';
 import { withSessionWrite } from '../../src/deep/session-store.js';
-import { appendSessionResults, approveAndInjectResults, initSessionDir, loadSessionGraph, loadSessionResults } from '../../src/deep/session.js';
+import { appendSessionResults, approveAndInjectResults, getPendingExtractionResults, initSessionDir, loadSessionGraph, loadSessionResults } from '../../src/deep/session.js';
+import { resolveStateRoot } from '../../src/legacy.js';
 
 vi.mock('../../src/deep/installed-tavily.js', () => ({ installedTavilyStatus: async () => 'not_installed' }));
 vi.mock('../../src/deep/installed-firecrawl.js', () => ({ installedFirecrawlStatus: async () => 'not_installed' }));
+vi.mock('../../src/legacy.js', async importOriginal => {
+    const original = await importOriginal<typeof import('../../src/legacy.js')>();
+    return { ...original, resolveStateRoot: vi.fn(original.resolveStateRoot) };
+});
 const original = { ...config };
 const originalExit = process.exitCode;
 let dir: string;
@@ -20,6 +25,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     vi.unstubAllGlobals();
+    vi.mocked(resolveStateRoot).mockReset();
     vi.restoreAllMocks();
     Object.assign(config, original);
     process.exitCode = originalExit;
@@ -104,6 +110,37 @@ it.each([[10, 10], [15, 15], [35, 20]])('uses the configured Jina search limit %
     await search(['-e', 'jina']);
     expect(request).toHaveBeenCalledTimes(1);
     expect(new URL(request.mock.calls[0][0]).searchParams.get('num')).toBe(String(effective));
+});
+
+it.each(['seconds', 'date', 'missing'] as const)('keeps Jina HTTP 429 retryable with Retry-After in %s form', async format => {
+    vi.mocked(resolveStateRoot).mockReturnValue(dir);
+    const url = 'https://93.184.216.34/article';
+    const date = new Date(Date.now() + 60_000).toUTCString();
+    const headers = format === 'missing' ? {} : { 'Retry-After': format === 'seconds' ? '60' : date };
+    const request = vi.fn(async () => new Response('', { status: 429, headers }));
+    vi.stubGlobal('fetch', request);
+    initSessionDir(dir);
+    appendSessionResults(dir, [{ url, title: 'Article' }]);
+    const args = ['extract', '--jina', '--session', dir, '--urls', url];
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+        await runCli(args, {} as never);
+        expect(process.exitCode).toBe(1);
+        const receipt = JSON.parse(String(vi.mocked(console.log).mock.lastCall![0]));
+        expect(receipt.error).toMatchObject({ code: 'JINA_RATE_LIMITED', retryable: true });
+        if (format === 'date') {
+            expect(receipt.error.details.retryAt).toBe(Date.parse(date));
+            expect(receipt.error.details.retryAfterMs).toBeGreaterThan(0);
+        } else if (format === 'seconds') {
+            expect(receipt.error.details.retryAfterMs).toBe(60_000);
+        } else {
+            expect(receipt.error.details.retryAt).toBeUndefined();
+            expect(receipt.error.details.retryAfterMs).toBeUndefined();
+        }
+    }
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(loadSessionResults(dir)[0].failureCount).toBeUndefined();
+    expect(getPendingExtractionResults(dir).map(result => result.url)).toEqual([url]);
 });
 
 it.each([[1, 1], [10, 10], [20, 20], [32, 20]])('sends limit %i to Jina in one request capped at %i', async (limit, effective) => {
