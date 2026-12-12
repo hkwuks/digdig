@@ -1458,3 +1458,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 升级可消除运行时 CSS 解析依赖审计记录的 linkedom
 - Task: `TaskFlowDocs/achieved/2026-12-12-linkedom/`
 - Next action: None — completed and archived.
+
+## 修复 Vitest 与相关开发依赖审计记录
+
+- ID: TF-20261212-5e46b1
+- Status: done
+- Goal: 修复 Vitest 与相关开发依赖审计记录
+- Task: `TaskFlowDocs/achieved/2026-12-12-vitest-audit/`
+- Next action: None — completed and archived.
