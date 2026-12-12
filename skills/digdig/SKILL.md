@@ -84,6 +84,8 @@ dg --health                   # Check server status
 
 ## Search Options
 
+Try `dg -e parallel "PostgreSQL backup site:postgresql.org"` with [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart). This opt-in, keyless, rate-limited Fast route sends a search objective and keywords to Parallel. It needs no key, extra tool, or SearXNG server. It honors `allowedEngines` and uses the configured proxy without direct fallback. Bare-domain `site:` and `-site:` filters (including subdomains) and a 10-result cap are applied locally; page, language, category and time filters are reported as not forwarded.
+
 | Option | Example | Purpose |
 |--------|---------|---------|
 | `-e, --engines` | `-e google,github` | Specific search engines (`ollama` / `deepseek` route to those backends instead of SearXNG) |
