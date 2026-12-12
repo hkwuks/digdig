@@ -1474,3 +1474,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 将 CI 与 npm 发布的 GitHub Actions 更新到固定的 Node 24 版本
 - Task: `TaskFlowDocs/achieved/2026-12-12-actions-node24/`
 - Next action: None — completed and archived.
+
+## 修正提取空输入和响应超限时的 CLI 回执
+
+- ID: TF-20261212-935e40
+- Status: done
+- Goal: 修正提取空输入和响应超限时的 CLI 回执
+- Task: `TaskFlowDocs/achieved/2026-12-12-extract-receipts/`
+- Next action: None — completed and archived.
