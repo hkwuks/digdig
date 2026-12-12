@@ -972,7 +972,7 @@ dg --categories-list
 | `feedbackLogging` | 启用本地诊断日志 | `false` |
 | `suppressDeprecationWarnings` | 关闭旧名称提示 | `false` |
 
-六个直连服务的 key 保存在配置文件的 `ollamaApiKey`、`deepseekApiKey`、`exaApiKey`、`tavilyApiKey`、`firecrawlApiKey`、`jinaApiKey` 字段。向导隐藏输入，回车跳过或保留已有值。此前使用环境变量的用户，升级时请将所需设置填入该文件。
+对于使用 API key 的服务，`dg init` 将密钥保存在配置文件的 `ollamaApiKey`、`deepseekApiKey`、`exaApiKey`、`tavilyApiKey`、`firecrawlApiKey`、`jinaApiKey` 字段。向导隐藏输入，回车跳过或保留已有值。此前使用环境变量的用户，升级时请将所需设置填入该文件。
 
 交互研究时，Agent 优先调用宿主里适合当前查询的 MCP 或内置搜索工具。脚本、基准测试、需要 dg 做多查询或多服务融合、用户明确要求通过 dg 搜索，或指定来源只能通过 dg 访问时，走 CLI 直连。所有搜索工具都按这条规则选择，包括仅在宿主中可用的工具。用户指定了来源或私有实例时，所选工具必须能访问该来源。
 
@@ -993,6 +993,7 @@ SearXNG 从起始页开始读取，去重后的有效结果不足 `--limit` 时�
 | Tavily API 或 CLI | 时间、语言和一个主题（general、news、finance） |
 | Firecrawl API 或 CLI | 时间，以及 general、news、images 的任意组合 |
 | Jina | 语言偏好、页码，以及 general、news、images 中的一项 |
+| Parallel MCP | 查询中的域名筛选（`site:` 和 `-site:`） |
 | Ollama、DeepSeek | 仅查询和结果条数 |
 
 Jina 搜索按实际请求条数发送一次请求，上限为 20 条。Firecrawl 图片结果使用 `url` 保存来源页，`imageUrl` 保存图片地址。同一张图出现在两个来源页时分别保留；同一页重复出现同图时只计一次。
@@ -1002,6 +1003,16 @@ Jina 搜索按实际请求条数发送一次请求，上限为 20 条。Firecraw
 Jina 搜索的 `contentCompleteness: unverified` 表示正文完整性未确认；`--quality` 会提示可能受影响的历史记录，不改写会话。独立 Agent 的并发调用不会被自动拦截或跨进程去重。
 
 引擎选择依次使用显式 `--engines`、`defaultEngine`、`allowedEngines`；均为空时由后端选择默认引擎。非空允许列表也会约束默认引擎。外部提供商通常需要 API 密钥，且可能产生费用；已安装的 Tavily CLI 也可以使用其无密钥模式。
+
+#### Parallel MCP 搜索
+
+选择 `parallel` 后，dg 会直接联网调用 Parallel 的 MCP 网页搜索服务，无需 API key、SearXNG 或在 Agent 宿主中配置 MCP。如果配置了非空的 `allowedEngines`，请将 `parallel` 加入列表。运行 `dg --engines-list` 可查看该引擎是否列出。
+
+```bash
+dg -e parallel --limit 5 "PostgreSQL backup site:postgresql.org"
+```
+
+dg 对每条查询最多返回 10 条 Parallel 结果。`site:` 和 `-site:` 接受不带协议和路径的域名，用于包含或排除该域名及其子域名。dg 在调用此引擎时会跳过 `--time`、`--lang`、`--categories` 和 `--page`，并在 JSON 输出的 `notForwarded` 中列出请求了但未发送的筛选条件。
 
 ### 配置文件
 
