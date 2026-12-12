@@ -1442,3 +1442,19 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 修正双语 README 中 JSON 文件与 stdin 参数的说明
 - Task: `TaskFlowDocs/achieved/2026-12-12-stdin-readme/`
 - Next action: None — completed and archived.
+
+## 拆分 Parallel CLI 发现集成测试，修复 Windows 默认测试超时
+
+- ID: TF-20261212-38f121
+- Status: done
+- Goal: 拆分 Parallel CLI 发现集成测试，修复 Windows 默认测试超时
+- Task: `TaskFlowDocs/achieved/2026-12-12-parallel-windows/`
+- Next action: None — completed and archived.
+
+## 升级可消除运行时 CSS 解析依赖审计记录的 linkedom
+
+- ID: TF-20261212-f160f2
+- Status: done
+- Goal: 升级可消除运行时 CSS 解析依赖审计记录的 linkedom
+- Task: `TaskFlowDocs/achieved/2026-12-12-linkedom/`
+- Next action: None — completed and archived.
