@@ -23,19 +23,19 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Node 24 satisfies the package's own floor (engines.node >= 24.15.0):
       # trusted publishing needs Node >= 22.14 and npm CLI >= 11.5.1, and this
       # is the runner's runtime, not a claim about what the package requires.
       #
-      # No `cache:` here on purpose. A poisoned dependency cache ships into the
-      # tarball, and a published version cannot be retracted. The extra minute
-      # per release is cheaper than that.
-      - uses: actions/setup-node@v4
+      # Keep dependency caching off in this publish job, including automatic
+      # package manager detection.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.x'
           registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
 
       # npm publish is irreversible, so the mismatch has to fail here rather
       # than produce a correct-looking release under the wrong version.
