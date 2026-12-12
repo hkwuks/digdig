@@ -568,6 +568,7 @@ export function appendAndInjectSessionResults(sessionDir: string, newResults: Se
 export function isPendingExtraction(result: SessionResult): boolean {
     return result.contentType === 'search'
         && !result.skippedAt
+        && result.lastFailure?.retryable !== false
         && (result.failureCount ?? 0) < 2;
 }
 
