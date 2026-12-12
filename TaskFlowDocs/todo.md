@@ -1396,3 +1396,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: P1：限制网页响应读取时的内存占用：cli/src/deep/extractor.ts 在无 Content-Length 时先读取完整响应再检查大小；改为读取时按字节限制，验证超大流提前停止。
 - Task: Not promoted.
 - Next action: 用户已验收；Linux CI 待验证。
+
+## 补充中英文 README 的 Parallel MCP 搜索接入与实际使用限制
+
+- ID: TF-20261212-805169
+- Status: done
+- Goal: 补充中英文 README 的 Parallel MCP 搜索接入与实际使用限制
+- Task: `TaskFlowDocs/achieved/2026-12-12-parallel-readme/`
+- Next action: None — completed and archived.
