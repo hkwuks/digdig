@@ -5,7 +5,7 @@
 
 import { existsSync, mkdirSync } from 'fs';
 import { createHash } from 'crypto';
-import { isAbsolute, join, relative, resolve } from 'path';
+import { dirname, isAbsolute, join, relative, resolve } from 'path';
 import { DirectedGraph, MultiDirectedGraph } from 'graphology';
 import { buildStructuralEdges, deserializeGraph, graphStats, GraphEdgeAttrs, GraphNodeAttrs, resultId, serializeGraph } from './graph.js';
 import { pageUrlKey, resultUrlKey } from './dedupe.js';
@@ -13,6 +13,7 @@ import { getDefaultSessionRoot, loadSessionMeta, SessionMeta } from '../commands
 import { assertClaimsStoreReadable, loadClaims, loadEvidences, loadReviews, saveClaims, saveEvidences, saveReviews } from '../claims/store.js';
 import { SessionStateError } from './session-lock.js';
 import { withSessionRead, withSessionWrite } from './session-store.js';
+import { holdSession, withSessionUse } from './session-use.js';
 import { bodyVersionId, ensureBodyVersion } from './session-db.js';
 import { readResults as readStoredResults, writeResults as writeStoredResults } from './session-store-results.js';
 export { SessionStateError } from './session-lock.js';
@@ -351,17 +352,27 @@ export function hasVerifiedContent(result: SessionResult): result is SessionResu
 }
 
 export function resolveSessionPath(sessionValue: string): string {
+    let sessionDir: string;
     if (sessionValue === 'new') {
         const root = getDefaultSessionRoot();
         mkdirSync(root, { recursive: true });
-        return join(root, `ds_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+        sessionDir = join(root, `ds_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+    } else {
+        sessionDir = !sessionValue.includes('/') && !sessionValue.includes('\\')
+            ? join(getDefaultSessionRoot(), sessionValue)
+            : sessionValue;
     }
-    return !sessionValue.includes('/') && !sessionValue.includes('\\')
-        ? join(getDefaultSessionRoot(), sessionValue)
-        : sessionValue;
+    holdSession(sessionDir);
+    return sessionDir;
 }
 
 export function initSessionDir(sessionDir: string, owner?: string, description?: string, query?: string): void {
+    mkdirSync(dirname(resolve(sessionDir)), { recursive: true });
+    holdSession(sessionDir);
+    withSessionUse(sessionDir, () => initSessionDirProtected(sessionDir, owner, description, query));
+}
+
+function initSessionDirProtected(sessionDir: string, owner?: string, description?: string, query?: string): void {
     mkdirSync(sessionDir, { recursive: true });
     mkdirSync(join(sessionDir, 'agent-inputs'), { recursive: true });
     const existing = loadSessionMeta(sessionDir);
