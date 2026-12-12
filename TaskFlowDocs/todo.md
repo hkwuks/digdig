@@ -1506,3 +1506,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 防止同会话并行提取重复抓取，并修正 Jina Retry-After 日期的时区解析
 - Task: `TaskFlowDocs/achieved/2026-12-12-extract-session-lock/`
 - Next action: None — completed and archived.
+
+## Jina 批量提取遇限流后停止发新请求，并保留未发送的 URL
+
+- ID: TF-20261213-16b51b
+- Status: done
+- Goal: Jina 批量提取遇限流后停止发新请求，并保留未发送的 URL
+- Task: `TaskFlowDocs/achieved/2026-12-13-jina-batch-backoff/`
+- Next action: None — completed and archived.
