@@ -1518,7 +1518,7 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## 在双语 README 页首和快速开始展示 Parallel MCP
 
 - ID: TF-20261213-32b7fa
-- Status: in_progress
+- Status: done
 - Priority: normal
 - Owner: Unknown
 - Source: 用户指出已发布 README 中找不到 MCP 说明；延续 TF-20261212-805169
@@ -1527,4 +1527,4 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Updated: 2026-12-13
 - Goal: 在双语 README 页首和快速开始展示 Parallel MCP
 - Task: Not promoted.
-- Next action: 双语 README 更新已验证。实际查询返回 5 条 Parallel 结果，npm prepack 验证通过。PR 合并后归档。
+- Next action: 已随 PR #103 合并。实测返回 5 条 Parallel 搜索结果，npm 打包检查和四项 CI 均已通过。
