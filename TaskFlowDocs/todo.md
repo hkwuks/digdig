@@ -1532,14 +1532,7 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## 统一 dg 直连引擎发现、搜索路由和错误回执
 
 - ID: TF-20261213-a97a62
-- Status: in_progress
-- Priority: normal
-- Owner: Unknown
-- Source: 用户要求直连名称统一路由到 dg，并对齐混合搜索、配置错误和使用文档
-- Kind: defect
-- Added: 2026-12-13
-- Updated: 2026-12-13
+- Status: done
 - Goal: 统一 dg 直连引擎发现、搜索路由和错误回执
-- Task: `TaskFlowDocs/2026-12-13-engine-routing/`
-- Initial files: plan.md=e25a89b97dc50fa02e7f53944fdb88302380f79aa8dd32e3356d56f7c32549fe prd.md=9a6bcfe229f90c21251bcc722f4c381e0219ee6822296853f8dcef6790cd5de5 spec.md=ec8224ddf08f08740cef09f5c1ac8f08b386522fd52350354cf85f35b64c480f
-- Next action: Complete PRD / Spec / Plan and request approval.
+- Task: `TaskFlowDocs/achieved/2026-12-13-engine-routing/`
+- Next action: None — completed and archived.

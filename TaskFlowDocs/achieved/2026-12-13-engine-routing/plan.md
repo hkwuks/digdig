@@ -1,6 +1,6 @@
 # Plan — 统一 dg 直连引擎发现、搜索路由和错误回执
 > Task version: v2
-> Status: checking
+> Status: completed
 
 ## Spec Pointers
 - `spec.md`
