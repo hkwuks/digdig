@@ -20,7 +20,7 @@ import { SessionStateError } from './deep/session-lock.js';
 import { withSessionContext } from './deep/session-use.js';
 import { createSuccessEnvelope, createErrorEnvelope } from './protocol.js';
 import { SearchError } from './errors.js';
-import { config, EXTERNAL_PROVIDERS as KEYED_PROVIDERS, invalidEngineConfigField } from './config.js';
+import { config, EXTERNAL_PROVIDERS as KEYED_PROVIDERS } from './config.js';
 import { OllamaService, MAX_RESULTS as OLLAMA_MAX_RESULTS } from './ollama-service.js';
 import { DeepSeekService, MAX_RESULTS as DEEPSEEK_MAX_RESULTS } from './deepseek-service.js';
 import { initConfig } from './init.js';
@@ -403,7 +403,7 @@ async function configuredExternalProviders() {
     const firecrawlCli = await installedFirecrawlStatus();
     if (!providers.includes('firecrawl') && firecrawlCli === 'authenticated') providers.push('firecrawl');
     if (!providers.includes('tavily') && (tavilyCli === 'authenticated' || tavilyCli === 'keyless')) providers.push('tavily');
-    if (!config.allowedEngines.length || config.allowedEngines.includes('parallel')) providers.push('parallel');
+    providers.push('parallel');
     const details = EXTERNAL_PROVIDERS.map(provider => ({
         provider, configured: providers.includes(provider), access: providers.includes(provider) ? 'unverified' as const : 'not_configured' as const,
         ...(provider === 'tavily' ? { cliStatus: tavilyCli } : provider === 'firecrawl' ? { cliStatus: firecrawlCli } : {}),
@@ -571,20 +571,7 @@ async function runSearchInner(
         console.log(JSON.stringify(createErrorEnvelope('INVALID_ENGINES', 'At least one engine must be specified'), null, 2));
         return 1;
     }
-    const engines = options.engines ?? (config.defaultEngine ? [config.defaultEngine] : config.allowedEngines);
-    if (config.allowedEngines.length > 0) {
-        const invalid = engines.filter(e => !config.allowedEngines.includes(e));
-        if (invalid.length > 0) {
-            feedbackLog('validation', 'error', { error: 'INVALID_ENGINES' });
-            const envelope = createErrorEnvelope(
-                'INVALID_ENGINES',
-                `Engines not allowed: ${invalid.join(', ')}`,
-                { hint: `Allowed engines: ${config.allowedEngines.join(', ')}` }
-            );
-            console.log(JSON.stringify(envelope, null, 2));
-            return 1;
-        }
-    }
+    const engines = options.engines ?? [];
 
     const tavilyStatus = engines.includes('tavily') ? await installedTavilyStatus() : 'not_installed';
     const tavilyCli = tavilyStatus === 'authenticated' || (tavilyStatus === 'keyless' && !config.tavilyApiKey);
@@ -848,10 +835,16 @@ async function runSearchInner(
         // request never touched. An unclassified error now reports neither:
         // calling it retryable is a claim this catch cannot support.
         if (error instanceof SearchError) {
+            let hint = error.hint;
+            if (error.code === 'CONFIG_MISSING') {
+                hint += ' To use a dg direct provider, select it with -e, for example: dg -e parallel "<query>".';
+            }
+            if (error.code === 'CONFIG_MISSING' || error.code === 'PROVIDER_NOT_CONFIGURED') {
+                hint += ` ${hostSearchHint}`;
+            }
             const envelope = createErrorEnvelope(error.code, error.message, {
                 retryable: error.retryable,
-                hint: error.code === 'CONFIG_MISSING' || error.code === 'PROVIDER_NOT_CONFIGURED'
-                    ? `${error.hint} ${hostSearchHint}` : error.hint,
+                hint,
                 details: { provider: error.provider, ...(error.status === undefined ? {} : { status: error.status }), ...(attempts.length ? { providerResults: summarizeAttempts(attempts, new Set()) } : {}), ...searchFilterScope(filters, attempts) },
             });
             console.log(JSON.stringify(envelope, null, 2));
@@ -911,7 +904,7 @@ export function createProgram(argv: string[] = []): Command {
         .description('dg (digdig) - Multi-backend web search')
         .version(pkg.version)
         .argument('[query]', 'Search query')
-        .option('-e, --engines <engines>', `Comma-separated list of search engines; "${EXTERNAL_PROVIDERS.join('"/"')}" route to non-SearXNG providers (Parallel MCP is keyless)`)
+        .option('-e, --engines <engines>', `Comma-separated engine names. dg direct providers: ${EXTERNAL_PROVIDERS.join(', ')}. Omit -e to use the SearXNG defaults.`)
         .option('-c, --categories <cats>', 'Comma-separated list of categories')
         .option('-l, --limit <n>', 'Maximum number of results', parseLimit)
         .option('-p, --page <n>', 'Page number (SearXNG starts here and fetches more if needed)', parseLimit)
@@ -1658,18 +1651,6 @@ async function runCliProtected(args: string[], service: SearXNGService): Promise
                 console.log('\n**Agent writes ID/revision selections to session agent-inputs, then uses --approve-file.**');
             }
             process.exitCode = 0;
-            return;
-        }
-
-        const invalidEngineField = opts.categoriesList && !opts.enginesList ? undefined : invalidEngineConfigField();
-        if (invalidEngineField) {
-            const expected = invalidEngineField === 'defaultEngine' ? 'a string' : 'an array of strings';
-            feedbackLog('validation', 'error', { error: 'INVALID_CONFIG' });
-            console.log(JSON.stringify(createErrorEnvelope(
-                'INVALID_CONFIG', `${invalidEngineField} in digdig.config.json must be ${expected}`,
-                { details: { field: invalidEngineField } },
-            ), null, 2));
-            process.exitCode = 1;
             return;
         }
 

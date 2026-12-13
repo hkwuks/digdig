@@ -1,5 +1,5 @@
 # Spec — 统一 dg 直连引擎发现、搜索路由和错误回执
-> Task version: v1
+> Task version: v2
 
 ## Objective and Success Criteria
 
@@ -14,16 +14,17 @@
 - 保留 `engines`、`sources.server`、`sources.local` 和 `providers`。服务器报告的保留名称从服务器列表移除，已配置且可选择的保留名称只出现在本地来源。
 - 搜索沿用 `providerResults` 的条目结构。只要至少一个选定后端执行成功，保留该部分数据。所有后端失败时，主要错误沿用现有错误 envelope，并附逐后端回执。
 - 融合从实际响应获得工具来源。SearXNG 继续使用 `tool: digdig`，直连使用 provider 名。结果的 `engine` 不变。
+- 省略 `-e` 时由 SearXNG 决定默认引擎。显式使用 `-e` 时按本次选择进行路由。
 
 ## Invariants and Compatibility
 
-显式引擎、默认引擎、有效白名单的原有顺序保持。对不通过白名单的请求继续报 `INVALID_ENGINES`。各路由仅执行被选中的提供商。
+彻底移除两个本地引擎选择字段。配置按当前已定义字段读取和保存。显式空引擎列表仍报 `INVALID_ENGINES`。各路由只执行已选中的后端。
 
 ## Validation and Error Semantics
 
 - `baseUrl` 缺失由 SearXNG 路由报告 `CONFIG_MISSING`。
 - 缺必需直连配置报告 `PROVIDER_NOT_CONFIGURED`，可用后端继续执行。
-- `defaultEngine` 接受字符串，`allowedEngines` 接受字符串数组。搜索和列表在类型错误时返回带字段名的 JSON 配置错误。
+- 搜索的 SearXNG `CONFIG_MISSING` 提示包含直连命令示例。向导保留本地 SearXNG URL 建议，并提供跳过选项。
 
 ## Code and Test Constraints
 

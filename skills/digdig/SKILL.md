@@ -84,11 +84,11 @@ dg --health                   # Check SearXNG server status
 
 ## Search Options
 
-Try `dg -e parallel "PostgreSQL backup site:postgresql.org"` with [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart). This opt-in, keyless, rate-limited Fast route sends a search objective and keywords to Parallel. It needs no key, extra tool, or SearXNG server. It honors `allowedEngines` and uses the configured proxy without direct fallback. Bare-domain `site:` and `-site:` filters (including subdomains) and a 10-result cap are applied locally; page, language, category and time filters are reported as not forwarded.
+Try `dg -e parallel "PostgreSQL backup site:postgresql.org"` with [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart). This opt-in, keyless, rate-limited Fast route sends a search objective and keywords to Parallel. It needs no key, extra tool, or SearXNG server. It uses the configured proxy without direct fallback. Bare-domain `site:` and `-site:` filters (including subdomains) and a 10-result cap are applied locally; page, language, category and time filters are reported as not forwarded.
 
 | Option | Example | Purpose |
 |--------|---------|---------|
-| `-e, --engines` | `-e google,github` | `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl`, `jina`, and `parallel` select dg direct providers. Other engine names go to SearXNG |
+| `-e, --engines` | `-e google,github` | `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl`, `jina`, and `parallel` select dg direct providers. Other engine names go to SearXNG. Omit `-e` to use the SearXNG server's defaults |
 | `-c, --categories` | `-c it,science` | Filter by category |
 | `-l, --limit` | `-l 20` | Max results (default: 10) |
 | `-p, --page` | `-p 2` | Pagination |

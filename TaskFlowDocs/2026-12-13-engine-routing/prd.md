@@ -1,10 +1,10 @@
 # 统一 dg 直连引擎发现、搜索路由和错误回执
-> Task version: v1
+> Task version: v2
 > Status: checking
 
 ## Goal
 
-让列表、搜索回执和会话来源准确反映 dg 与 SearXNG 的引擎分工。
+让列表、搜索回执和会话来源准确反映 dg 与 SearXNG 的引擎分工，并简化引擎选择。
 
 ## Task Kind
 - Kind: defect
@@ -19,14 +19,14 @@
 
 - 七个直连名称由 dg 保留。列表不把这些同名项列为 SearXNG 路由。会话保留实际路由和结果引擎名。
 - 用户已确认混合请求继续执行可用后端。未配置和执行失败使用同一种逐后端回执。
-- 无效引擎配置类型在 CLI 搜索和发现中报告字段明确的 JSON 错误。现有有效 `allowedEngines` 的作用域和选择顺序继续按历史约定执行。
+- 移除 `defaultEngine` 和 `allowedEngines`。省略 `-e` 时由 SearXNG 选择默认引擎。缺少 SearXNG 时提示如何显式使用直连。
 - 对齐 CLI 帮助、双语 README 和项目 Skill。
 
 ## Acceptance Criteria
 
 - A1：同名 `ollama` 等项只通过合法的 dg 直连入口列出。真实 SearXNG 的结果仍记录为 `tool: digdig`，同时保留引擎名。
 - A2：可用后端继续执行。该请求中的每条查询都记录未配置后端，全部不可用时返回结构化错误，保持只选未配置后端时的错误码。
-- A3：手工配置中类型错误的引擎字段不发送搜索请求，并给出可读的 JSON 错误。
+- A3：旧字段不改变搜索默认值或限制显式选择。向导只保存当前字段，并可跳过 SearXNG。
 - A4：帮助、README 和 Skill 描述同一组直连引擎、发现边界和部分失败规则。
 
 ## External Facts
@@ -35,12 +35,12 @@
 
 ## In Scope
 
-引擎发现、搜索路由、会话来源、引擎配置的结构化错误及相应文档和回归。
+引擎发现、搜索路由、会话来源、移除引擎选择配置字段及相应文档和回归。
 
 ## Out of Scope
 
-取消有效的 dg 白名单、修改 SearXNG 实例配置、发布、PR。
+修改 SearXNG 实例配置、发布、PR。
 
 ## Risks / Deferred Items
 
-保留现有配置字段语义。是否移除该字段需要独立决定，因现有配置可能用它限制搜索。
+习惯用旧字段默认选择直连或多引擎的用户，升级后需显式使用 `-e`。

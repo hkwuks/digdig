@@ -10,14 +10,13 @@ vi.mock('../../src/deepseek-service.js', () => ({ MAX_RESULTS: 50, DeepSeekServi
 vi.mock('../../src/ollama-service.js', () => ({ MAX_RESULTS: 10, OllamaService: class { search = providerSearch; } }));
 
 describe('SearXNG configuration validation', () => {
-  const saved = { baseUrl: config.baseUrl, deepseekApiKey: config.deepseekApiKey, ollamaApiKey: config.ollamaApiKey, allowedEngines: config.allowedEngines, exitCode: process.exitCode };
+  const saved = { baseUrl: config.baseUrl, deepseekApiKey: config.deepseekApiKey, ollamaApiKey: config.ollamaApiKey, exitCode: process.exitCode };
   const get = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(axios.create).mockReturnValue({ get } as never);
     config.deepseekApiKey = 'test-key';
     config.ollamaApiKey = 'test-key';
-    config.allowedEngines = [];
     process.exitCode = 0;
     providerSearch.mockResolvedValue({ query: 'q', numberOfResults: 1, results: [{ title: 'A', url: 'https://example.com', content: 'body', engine: 'deepseek', category: 'general' }], suggestions: [], answers: [], corrections: [], infoboxes: [], unresponsiveEngines: [] });
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -26,7 +25,6 @@ describe('SearXNG configuration validation', () => {
     config.baseUrl = saved.baseUrl;
     config.deepseekApiKey = saved.deepseekApiKey;
     config.ollamaApiKey = saved.ollamaApiKey;
-    config.allowedEngines = saved.allowedEngines;
     process.exitCode = saved.exitCode;
     vi.restoreAllMocks();
   });

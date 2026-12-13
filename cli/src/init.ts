@@ -84,7 +84,8 @@ export async function initConfig(): Promise<number> {
         if (useExisting) {
             try {
                 const existing = readConfigFile(existingPath);
-                config = { ...config, ...existing };
+                const supported = Object.entries(existing).filter(([key]) => Object.hasOwn(DEFAULT_CONFIG, key));
+                config = { ...config, ...Object.fromEntries(supported) };
                 console.log('✓ Loaded existing configuration\n');
             } catch {
                 console.log(`⚠ Could not load "${existingPath}" as a JSON object. Starting with default settings.\n`);
@@ -94,30 +95,11 @@ export async function initConfig(): Promise<number> {
 
     // Configure baseUrl
     console.log('--- SearXNG Server Configuration ---');
-    config.baseUrl = await configurator.question(
-        'SearXNG server URL',
+    const serverUrl = await configurator.question(
+        'SearXNG server URL (- to skip)',
         config.baseUrl
     );
-
-    console.log('\n--- dg Search Engine Selection ---');
-    const currentEngine = typeof config.defaultEngine === 'string' ? config.defaultEngine : '';
-    const engineChoice = await configurator.question(
-        `Default search engine [${currentEngine || 'none'}] (Enter to keep, - for none)`
-    );
-    config.defaultEngine = engineChoice === '-' ? '' : engineChoice || currentEngine;
-
-    // Configure allowed engines
-    config.allowedEngines = Array.isArray(config.allowedEngines)
-        ? config.allowedEngines.filter(engine => typeof engine === 'string')
-        : [];
-    const allowedChoice = await configurator.question(
-        `Allowed engines [${config.allowedEngines.join(', ') || 'all'}] (comma-separated, Enter to keep, - to allow all)`
-    );
-    if (allowedChoice === '-') {
-        config.allowedEngines = [];
-    } else if (allowedChoice) {
-        config.allowedEngines = allowedChoice.split(',').map(engine => engine.trim()).filter(Boolean);
-    }
+    config.baseUrl = serverUrl === '-' ? '' : serverUrl;
 
     // Configure default limit
     console.log('\n--- Result Settings ---');
@@ -151,7 +133,7 @@ export async function initConfig(): Promise<number> {
     }
 
     console.log('\n--- Direct search providers (optional) ---');
-    console.log('Parallel MCP is keyless. Select it with dg -e parallel "<query>" (subject to Allowed engines).');
+    console.log('Select a direct provider with -e, for example dg -e parallel "<query>" for keyless Parallel MCP.');
     console.log('Enter keys to save in digdig.config.json. Skip services you use through your Agent host.');
     const summary = { ...config };
     for (const provider of EXTERNAL_PROVIDERS) {

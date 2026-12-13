@@ -7,12 +7,9 @@ import { join, resolve } from 'node:path';
 
 const cli = resolve('dist/index.js');
 const providers = ['Ollama', 'DeepSeek', 'Exa', 'Tavily', 'Firecrawl', 'Jina'];
-const currentEngines = { defaultEngine: 'google', allowedEngines: ['google', 'bing'] };
-const literalEngines = { defaultEngine: '-', allowedEngines: ['custom, private', '-'] };
-
-function runWizard(home: string, answers: string[], existing = false, engines: readonly [string, string] = ['', '']): Promise<string> {
+function runWizard(home: string, answers: string[], existing = false, serverUrl = ''): Promise<string> {
     const prompts: [string, string][] = [
-        ['SearXNG server URL', ''], ['Default search engine', engines[0]], ['Allowed engines [', engines[1]],
+        ['SearXNG server URL', serverUrl],
         ['Default result limit', ''], ['Request timeout', ''], ['Use HTTP proxy', 'n'],
     ];
     if (existing) prompts.unshift(['Use it as base', 'y']);
@@ -62,27 +59,28 @@ it('uses defaults for a null configuration in CLI startup and the wizard', async
         const wizard = await runWizard(home, providers.map(() => ''), true);
         expect(wizard).toContain('Starting with default settings');
         expect(JSON.parse(await readFile(configFile, 'utf8'))).toMatchObject({
-            baseUrl: 'http://localhost:8080', defaultEngine: '', allowedEngines: [],
+            baseUrl: 'http://localhost:8080',
         });
     } finally {
         await rm(home, { recursive: true, force: true });
     }
 }, 20_000);
 
-it.each([
-    { action: 'keeps', input: ['', ''], initial: currentEngines, expected: currentEngines },
-    { action: 'clears', input: ['-', '-'], initial: currentEngines, expected: { defaultEngine: '', allowedEngines: [] } },
-    { action: 'replaces', input: ['brave', 'brave, bing'], initial: currentEngines, expected: { defaultEngine: 'brave', allowedEngines: ['brave', 'bing'] } },
-    { action: 'keeps literal existing values for', input: ['', ''], initial: literalEngines, expected: literalEngines },
-] as const)('$action both engine settings as described in the prompts', async ({ input, initial, expected }) => {
+it('can skip SearXNG and only saves supported settings when reconfiguring', async () => {
     const home = await mkdtemp(join(tmpdir(), 'dg-init-engines-'));
     const configFile = join(home, 'digdig.config.json');
     try {
-        await writeFile(configFile, JSON.stringify(initial));
-        const output = await runWizard(home, providers.map(() => ''), true, input);
-        expect(JSON.parse(await readFile(configFile, 'utf8'))).toMatchObject(expected);
-        expect(output).toMatch(/Default search engine[^\r\n]*Enter to keep[^\r\n]*- for none/);
-        expect(output).toMatch(/Allowed engines[^\r\n]*Enter to keep[^\r\n]*- to allow all/);
+        const tavilyApiKey = 'test-tavily-key';
+        await writeFile(configFile, JSON.stringify({
+            baseUrl: 'http://searxng.test', defaultEngine: 'tavily', allowedEngines: ['tavily'], timeout: 31000, tavilyApiKey,
+        }));
+        const output = await runWizard(home, providers.map(() => ''), true, '-');
+        const saved = JSON.parse(await readFile(configFile, 'utf8'));
+        expect(saved).toMatchObject({ baseUrl: '', timeout: 31000, tavilyApiKey });
+        expect(saved).not.toHaveProperty('defaultEngine');
+        expect(saved).not.toHaveProperty('allowedEngines');
+        expect(output).toContain('SearXNG server URL (- to skip)');
+        expect(output).not.toContain(tavilyApiKey);
     } finally {
         await rm(home, { recursive: true, force: true });
     }

@@ -80,8 +80,6 @@ describe('provider routing', () => {
         config.ollamaApiKey = '';
         config.deepseekApiKey = '';
         config.defaultLimit = 10;
-        config.defaultEngine = '';
-        config.allowedEngines = [];
         config.baseUrl = 'https://searxng.example';
         deepseekSearch.mockResolvedValue(providerResponse('deepseek', 'https://deepseek.test'));
         ollamaSearch.mockResolvedValue(providerResponse('ollama', 'https://ollama.test'));
@@ -281,84 +279,46 @@ describe('provider routing', () => {
         } finally { installedTavily.status.mockResolvedValue('not_installed'); }
     });
 
-    it('selects the configured default engine when none is explicitly requested', async () => {
-        config.defaultEngine = 'google';
-        config.allowedEngines = ['google', 'bing'];
-        const service = stubSxng();
-        await run(['q', '--format', 'json'], service);
-        expect(service.search).toHaveBeenCalledWith(expect.objectContaining({ engines: ['google'] }));
-    });
-
-    it('uses the allowed engines when there is no default', async () => {
-        config.allowedEngines = ['google', 'bing'];
-        const service = stubSxng();
-        await run(['q', '--format', 'json'], service);
-        expect(service.search).toHaveBeenCalledWith(expect.objectContaining({ engines: ['google', 'bing'] }));
-    });
-
-    it('rejects a default engine outside the allowlist before searching', async () => {
-        config.defaultEngine = 'bing';
-        config.allowedEngines = ['google'];
-        const service = stubSxng();
-        const envelope = await run(['q', '--format', 'json'], service);
-        expect(envelope).toMatchObject({ status: 'error', error: { code: 'INVALID_ENGINES' } });
-        expect(service.search).not.toHaveBeenCalled();
-    });
-
-    it('rejects an explicitly empty engine list instead of bypassing the allowlist', async () => {
-        config.allowedEngines = ['google'];
+    it('rejects an explicitly empty engine list', async () => {
         const service = stubSxng();
         const envelope = await run(['q', '-e', ',,', '--format', 'json'], service);
         expect(envelope).toMatchObject({ status: 'error', error: { code: 'INVALID_ENGINES' } });
         expect(service.search).not.toHaveBeenCalled();
     });
 
-    it('lets an allowed explicit engine override the default', async () => {
-        config.defaultEngine = 'google';
-        config.allowedEngines = ['google', 'bing'];
+    it('forwards an explicitly selected SearXNG engine', async () => {
         const service = stubSxng();
         await run(['q', '-e', 'bing', '--format', 'json'], service);
         expect(service.search).toHaveBeenCalledWith(expect.objectContaining({ engines: ['bing'] }));
     });
 
-    it('routes a configured default external provider without SearXNG', async () => {
-        config.defaultEngine = 'deepseek';
-        config.allowedEngines = ['deepseek'];
-        config.deepseekApiKey = 'k';
-        config.baseUrl = '';
-        const service = stubSxng();
-        await run(['q', '--format', 'json'], service);
-        expect(deepseekSearch).toHaveBeenCalledTimes(1);
-        expect(service.search).not.toHaveBeenCalled();
-    });
-
-    it('rejects a default provider without a key before creating a session', async () => {
+    it('rejects a selected direct provider without a key before creating a session', async () => {
         const { existsSync, mkdtempSync, rmSync } = await import('fs');
         const { join } = await import('path');
         const { tmpdir } = await import('os');
-        const root = mkdtempSync(join(tmpdir(), 'digdig-default-provider-'));
+        const root = mkdtempSync(join(tmpdir(), 'digdig-missing-provider-'));
         const session = join(root, 'session');
-        config.defaultEngine = 'deepseek';
         const service = stubSxng();
         try {
-            const envelope = await run(['q', '--session', session, '--format', 'json'], service);
+            const envelope = await run(['q', '-e', 'deepseek', '--session', session, '--format', 'json'], service);
             expect(envelope).toMatchObject({ status: 'error', error: { code: 'PROVIDER_NOT_CONFIGURED' } });
             expect(service.search).not.toHaveBeenCalled();
             expect(existsSync(session)).toBe(false);
         } finally { rmSync(root, { recursive: true, force: true }); }
     });
 
-    it('keeps the backend default when neither engine setting is configured', async () => {
+    it('uses SearXNG defaults when no engine is selected even with a direct API key', async () => {
+        config.deepseekApiKey = 'k';
         const service = stubSxng();
         await run(['q', '--format', 'json'], service);
         expect(service.search).toHaveBeenCalledWith(expect.objectContaining({ engines: [] }));
+        expect(deepseekSearch).not.toHaveBeenCalled();
     });
 
-    it('routes an allowed mixed provider list to each backend', async () => {
-        config.allowedEngines = ['google', 'deepseek'];
+    it('routes an explicit mixed provider list to each backend', async () => {
         config.deepseekApiKey = 'k';
         const service = stubSxng();
-        const envelope = await run(['q', '--format', 'json'], service);
+        const envelope = await run(['q', '-e', 'google,deepseek', '--format', 'json'], service);
         expect(envelope.status).toBe('ok');
         expect(deepseekSearch).toHaveBeenCalledTimes(1);
         expect(service.search).toHaveBeenCalledWith(expect.objectContaining({ engines: ['google'] }));
@@ -712,17 +672,4 @@ describe('provider routing', () => {
         }
     });
 
-    it.each([
-        ['allowedEngines', null, ['--engines-list']],
-        ['allowedEngines', 'google', ['q']],
-        ['defaultEngine', ['google'], ['q']],
-    ] as const)('reports invalid %s as a JSON configuration error', async (field, value, args) => {
-        Object.assign(config, { [field]: value });
-        const service = { search: vi.fn(), getEngines: vi.fn().mockResolvedValue(['google']) };
-        const envelope = await run([...args], service);
-
-        expect(envelope.error).toMatchObject({ code: 'INVALID_CONFIG', details: { field } });
-        expect(service.search).not.toHaveBeenCalled();
-        expect(service.getEngines).not.toHaveBeenCalled();
-    });
 });

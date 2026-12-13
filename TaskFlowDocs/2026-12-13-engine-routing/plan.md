@@ -1,5 +1,5 @@
 # Plan — 统一 dg 直连引擎发现、搜索路由和错误回执
-> Task version: v1
+> Task version: v2
 > Status: checking
 
 ## Spec Pointers
@@ -10,7 +10,7 @@
 
 ## Related Tasks
 - `TaskFlowDocs/achieved/2026-11-01-engines-list-exit/`，继承发现的来源区分和不可用提示。
-- `TaskFlowDocs/achieved/2026-11-11-engine-defaults-graph-sources/`，继承有效本地引擎配置的选择顺序。
+- `TaskFlowDocs/achieved/2026-11-11-engine-defaults-graph-sources/`，记录被本版本移除的旧字段由来。
 
 ## Skills / Tools Used
 - [PRD] Declared `agent-skills:debugging-and-error-recovery`，用隔离配置确认失败发生在路由选择和配置检查。
@@ -21,7 +21,7 @@
 ## Capability Contributions
 - [PRD] `agent-skills:debugging-and-error-recovery` | prd.md#Acceptance Criteria | 用可分别观察的断言区分同名路由、来源误记和各后端的配置错误。
 - [Spec] `agent-skills:api-and-interface-design` | spec.md#Interfaces, Data Flow, and Contracts | 保留逐后端回执并按真实响应记录工具来源。
-- [Test] `agent-skills:test-driven-development` | plan.md#Step 1 — 引擎发现和搜索回执 | 先写回归并确认失败，再验证实际调用和会话结果。
+- [Test] `agent-skills:test-driven-development` | plan.md#Step 3 — 简化引擎选择 | 用旧配置复现并验证 CLI 默认路由、发现及向导保存。
 
 ## Preconditions
 
@@ -30,15 +30,15 @@
 ## Plan Review
 
 - Verdict: sound
-- Coverage: 步骤一覆盖 A1–A3，步骤二对齐并验证 A4。
-- Verifiability: 用现有 Vitest 替身、隔离 CLI 配置和会话读取验证路由与来源。CLI 帮助和打包结果用于文档验收。
-- Layer ownership: 发现和搜索共同使用保留引擎集合；融合消费真实路由；文档描述行为；断言检查可观察输出。
+- Coverage: 步骤一和二保留 A1、A2、A4 的结果，步骤三验证新版 A3 并复检其他验收。
+- Verifiability: 构建后的 CLI、交互向导和测试替身验证旧字段、默认路由、文档和回执。
+- Layer ownership: 配置层和向导只保留当前字段，路由只读显式选择，默认选择由 SearXNG 管理。
 
 ## Approval
 - Status: approved
 - Approved by: user
-- Approved at: 2026-12-13 15:23 +0800
-- Approved version: v1
+- Approved at: 2026-12-13 15:42 +0800
+- Approved version: v2
 - Approved scope: PRD / Spec / Plan
 
 ## Steps
@@ -68,11 +68,67 @@
 - Rollback: 回退文档改动。
 - Status: done
 
+### Step 3 — 简化引擎选择
+- Goal: 去掉两个本地引擎选择字段，并验证配置写入与路由。
+- Dependencies: 用户已确认移除两个字段。
+- Files: CLI、配置示例、双语 README、Skill 和相关测试。
+- Implementation checklist:
+  - [x] 实测旧字段不再影响选择，并更新配置向导。
+  - [x] 对齐帮助、文档及示例并复跑全量。
+- Acceptance: A3 成立，A1、A2、A4 继续成立。
+- Verification: 构建后的 CLI、向导、相关回归和全量测试。
+- Rollback: 回退 v2。
+- Status: done
+
+## Version Inheritance
+
+- prd.md:5 | revised | prd.md#Goal | 加上移除本地引擎选择字段。
+- prd.md:18 | retained | prd.md#Requirements
+- prd.md:20 | retained | prd.md#Requirements
+- prd.md:21 | retained | prd.md#Requirements
+- prd.md:23 | retained | prd.md#Requirements
+- prd.md:22 | revised | prd.md#Requirements | 默认由 SearXNG 管理，直连由 -e 选定。
+- prd.md:25 | retained | prd.md#Acceptance Criteria
+- prd.md:27 | retained | prd.md#Acceptance Criteria
+- prd.md:28 | retained | prd.md#Acceptance Criteria
+- prd.md:30 | retained | prd.md#Acceptance Criteria
+- prd.md:29 | revised | prd.md#Acceptance Criteria | 验证旧字段不参与选择且向导不再写入。
+- prd.md:36 | revised | prd.md#In Scope | 两个旧字段纳入移除范围。
+- prd.md:40 | revised | prd.md#In Scope | 两个旧字段纳入移除范围。
+- prd.md:44 | revised | prd.md#In Scope | 两个旧字段纳入移除范围。
+- spec.md:4 | retained | spec.md#Interfaces, Data Flow, and Contracts
+- spec.md:8 | retained | spec.md#Interfaces, Data Flow, and Contracts
+- spec.md:12 | retained | spec.md#Interfaces, Data Flow, and Contracts
+- spec.md:14 | retained | spec.md#Interfaces, Data Flow, and Contracts
+- spec.md:15 | retained | spec.md#Interfaces, Data Flow, and Contracts
+- spec.md:16 | retained | spec.md#Interfaces, Data Flow, and Contracts
+- spec.md:18 | revised | spec.md#Invariants and Compatibility | 移除本地默认值。
+- spec.md:22 | retained | spec.md#Validation and Error Semantics
+- spec.md:24 | retained | spec.md#Validation and Error Semantics
+- spec.md:25 | retained | spec.md#Validation and Error Semantics
+- spec.md:26 | revised | spec.md#Validation and Error Semantics | 替换旧字段类型校验为显式用法提示。
+- spec.md:28 | retained | spec.md#Code and Test Constraints
+- plan.md:46 | revised | plan.md#Step 1 — 引擎发现和搜索回执 | 保留同名和部分失败证据，旧字段测试由步骤三替换。
+- plan.md:51 | revised | plan.md#Step 1 — 引擎发现和搜索回执 | 保留同名和部分失败证据，旧字段测试由步骤三替换。
+- plan.md:52 | revised | plan.md#Step 1 — 引擎发现和搜索回执 | 保留同名和部分失败证据，旧字段测试由步骤三替换。
+- plan.md:53 | revised | plan.md#Step 1 — 引擎发现和搜索回执 | 保留同名和部分失败证据，旧字段测试由步骤三替换。
+- plan.md:54 | revised | plan.md#Step 1 — 引擎发现和搜索回执 | 保留同名和部分失败证据，旧字段测试由步骤三替换。
+- plan.md:59 | revised | plan.md#Step 2 — 文档和全量验证 | 保留 v1 验证，步骤三更新参数文档并重跑全量。
+- plan.md:64 | revised | plan.md#Step 2 — 文档和全量验证 | 保留 v1 验证，步骤三更新参数文档并重跑全量。
+- plan.md:65 | revised | plan.md#Step 2 — 文档和全量验证 | 保留 v1 验证，步骤三更新参数文档并重跑全量。
+- plan.md:66 | revised | plan.md#Step 2 — 文档和全量验证 | 保留 v1 验证，步骤三更新参数文档并重跑全量。
+
 ## Checkpoints
 
 保留工作区和 TaskFlow 任务，验证通过后核对改动范围。
 
 ## Verification / Review
+
+- 2026-12-13 Step 3: 构建、71 项相关回归和 985 项全量测试通过。真实 CLI 验证默认、显式、混合路由及缺配置提示，npm README 检查通过。
+
+- v2：构建通过，5 个相关文件共 71 项测试通过，全量 87 个文件共 985 项测试通过。
+- v2：用含旧字段的真实 CLI 验证发现、SearXNG 默认、显式 `bing` 和混合 `bing,parallel`。SearXNG 收到的引擎参数依次是省略、`bing`、`bing`，Parallel 实际返回结果。无 SearXNG 时提示 `-e parallel`。
+- v2：向导测试确认跳过 SearXNG 后保存空地址，旧字段从保存结果去除，存量 API key 与其他设置保留。npm prepack 生成的 README 与根 README 一致。
 
 - 2026-12-13 Step 2: 构建、87 个文件 994 项测试和 npm README 检查通过。
 
@@ -86,10 +142,12 @@
 
 ## Change Log
 - v1：确认保留名称、后端部分失败及文档范围。
+- v2：用户确认移除 dg 的两个引擎选择字段。
 
 ## Follow-ups
 
-本地白名单字段的去留等用户明确决定。
+代码与文档已验证，可评审工作区改动。
 
 ## Version History
 - v1 — planning.
+- v2 — 简化引擎选择。

@@ -836,13 +836,15 @@ dg 会优先查找 `PATH`、`~/.local/bin/obscura` 或 `/usr/local/bin/obscura` 
    dg -e parallel --limit 5 "TypeScript tutorial"
    ```
 
-   CLI 直接联网调用 Parallel。安装后即可运行，无需 API key、SearXNG 实例或在 Agent 中配置 MCP。如果 `allowedEngines` 里列了引擎，请把 `parallel` 加进去。[Parallel MCP 的筛选与限制](#parallel-mcp-搜索)
+   CLI 直接联网调用 Parallel。安装后即可运行，无需 API key、SearXNG 实例或在 Agent 中配置 MCP。[Parallel MCP 的筛选与限制](#parallel-mcp-搜索)
 
-3. **如需使用 SearXNG 或其他后端，先配置 CLI 再搜索：**
+3. **如果平时使用 SearXNG，先配置服务器地址再搜索：**
    ```bash
    dg init
    dg "TypeScript tutorial"
    ```
+
+   如果只用直连服务，在 SearXNG 地址提示处输入 `-`，搜索时用 `-e` 选择后端。
 
 ---
 
@@ -951,8 +953,6 @@ dg --categories-list
 | 字段 | 用途 | 默认值 |
 |---|---|---|
 | `baseUrl` | SearXNG 实例地址 | `""` |
-| `defaultEngine` | 默认引擎 | `""` |
-| `allowedEngines` | dg 自身的引擎选择限制，可选 | `[]` |
 | `defaultLimit` | 搜索结果数 | `10` |
 | `defaultFormat` | 默认输出格式 | `"md"` |
 | `useProxy` | 为 SearXNG 启用代理 | `false` |
@@ -995,11 +995,11 @@ Jina 搜索按实际请求条数发送一次请求，上限为 20 条。Firecraw
 
 Jina 搜索的 `contentCompleteness: unverified` 表示正文完整性未确认；`--quality` 会提示可能受影响的历史记录，不改写会话。独立 Agent 的并发调用不会被自动拦截或跨进程去重。
 
-引擎选择依次使用显式 `--engines`、`defaultEngine`、`allowedEngines` 里的全部引擎。都未指定时，由 SearXNG 选择默认引擎。dg 可在自己的 `digdig.config.json` 中配置允许列表，显式选择和默认引擎同样受它约束。SearXNG 的服务器引擎由它自己的 `settings.yml` 管理。直连服务通常需要 API 密钥，且可能产生费用。已安装的 Tavily CLI 也可以使用无密钥模式。
+用 `-e` 选择本次搜索的引擎。省略时使用 SearXNG 服务器的默认引擎。SearXNG 的服务器引擎由它自己的 `settings.yml` 管理。直连服务通常需要 API 密钥，且可能产生费用。已安装的 Tavily CLI 也可以使用无密钥模式。
 
 #### Parallel MCP 搜索
 
-选择 `parallel` 后，dg 会直接联网调用 Parallel 的 MCP 网页搜索服务，无需 API key、SearXNG 或在 Agent 宿主中配置 MCP。如果配置了非空的 `allowedEngines`，请将 `parallel` 加入列表。运行 `dg --engines-list` 可查看该引擎是否列出。
+选择 `parallel` 后，dg 会直接联网调用 Parallel 的 MCP 网页搜索服务，无需 API key、SearXNG 或在 Agent 宿主中配置 MCP。运行 `dg --engines-list` 可在 dg 直连引擎里看到它。
 
 ```bash
 dg -e parallel --limit 5 "PostgreSQL backup site:postgresql.org"
@@ -1019,8 +1019,6 @@ dg 对每条查询最多返回 10 条 Parallel 结果。`site:` 和 `-site:` 接
 ```json
 {
   "baseUrl": "http://localhost:8080",
-  "defaultEngine": "",
-  "allowedEngines": [],
   "defaultLimit": 10,
   "defaultFormat": "md",
   "useProxy": false,
