@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>面向 Agent 的多后端网页搜索 CLI</b><br>
-  SearXNG · Ollama · DeepSeek · Exa · Tavily · Firecrawl · Jina —— 终端中的隐私优先网页搜索
+  SearXNG · Ollama · DeepSeek · Exa · Tavily · Firecrawl · Jina · Parallel MCP —— 终端中的隐私优先网页搜索
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
 ## ✨ 特色功能
 
 - 🔎 **多引擎搜索** — 同时搜索 Google、Bing、DuckDuckGo、GitHub 等 30+ 搜索引擎
-- 🔌 **可插拔后端** — 默认 SearXNG；用 `-e ollama` / `-e deepseek` 切换到 Ollama 网页搜索或 DeepSeek Search。任一后端都不是另一个的自动回退。
+- 🔌 **可插拔后端** — 默认 SearXNG。用 `-e ollama` 选择 Ollama 网页搜索，`-e deepseek` 选择 DeepSeek Search，`-e parallel` 选择无需 API key 的 Parallel MCP。任一后端都不是另一个的自动回退。[Parallel MCP 快速开始](#-快速开始)
 - 🔄 **动态发现** — 自动从 SearXNG 服务器获取可用引擎和分类
 - 📄 **多格式输出** — Markdown（LLM 优化）或 JSON 格式
 - 🧠 **深度搜索** — 多轮迭代研究，支持会话累积与可数的覆盖事实
@@ -831,13 +831,16 @@ dg 会优先查找 `PATH`、`~/.local/bin/obscura` 或 `/usr/local/bin/obscura` 
    npm install -g digdig
    ```
 
-2. **配置 CLI：**
+2. **用 Parallel MCP 搜索：**
    ```bash
-   dg init
+   dg -e parallel --limit 5 "TypeScript tutorial"
    ```
 
-3. **执行搜索：**
+   CLI 直接联网调用 Parallel。安装后即可运行，无需 API key、SearXNG 实例或在 Agent 中配置 MCP。如果 `allowedEngines` 里列了引擎，请把 `parallel` 加进去。[Parallel MCP 的筛选与限制](#parallel-mcp-搜索)
+
+3. **如需使用 SearXNG 或其他后端，先配置 CLI 再搜索：**
    ```bash
+   dg init
    dg "TypeScript tutorial"
    ```
 

@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>A multi-backend web search CLI for agents</b><br>
-  SearXNG · Ollama · DeepSeek · Exa · Tavily · Firecrawl · Jina — privacy-respecting search from your terminal
+  SearXNG · Ollama · DeepSeek · Exa · Tavily · Firecrawl · Jina · Parallel MCP — privacy-respecting search from your terminal
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@
 ## ✨ Features
 
 - 🔎 **Multi-Engine Search** — Search across Google, Bing, DuckDuckGo, GitHub, StackOverflow, and 30+ engines simultaneously
-- 🔌 **Pluggable Backends** — SearXNG is the default; select Ollama web search or DeepSeek Search with `-e ollama` / `-e deepseek`. No backend is an automatic fallback for another.
+- 🔌 **Pluggable Backends** — SearXNG is the default. Select Ollama web search with `-e ollama`, DeepSeek Search with `-e deepseek`, or keyless Parallel MCP with `-e parallel`. No backend is an automatic fallback for another. [Parallel MCP quick start](#-quick-start)
 - 🔄 **Dynamic Discovery** — Auto-fetches available engines and categories from your SearXNG server
 - 📄 **Multiple Formats** — Markdown (LLM-optimized) or JSON output
 - 🧠 **Deep Search** — Multi-round iterative research with session accumulation and counted coverage facts
@@ -845,13 +845,16 @@ dg first checks for an installed Obscura on `PATH`, at `~/.local/bin/obscura`, o
    npm install -g digdig
    ```
 
-2. **Configure the CLI:**
+2. **Search with Parallel MCP:**
    ```bash
-   dg init
+   dg -e parallel --limit 5 "TypeScript tutorial"
    ```
 
-3. **Perform a search:**
+   This connects directly to Parallel over the internet. You can run it immediately after installation without an API key, a SearXNG instance, or MCP setup in your Agent. If `allowedEngines` contains a list of engines, add `parallel` to it. [Parallel MCP filters and limits](#parallel-mcp-search)
+
+3. **To use SearXNG or another backend, configure the CLI and search:**
    ```bash
+   dg init
    dg "TypeScript tutorial"
    ```
 
