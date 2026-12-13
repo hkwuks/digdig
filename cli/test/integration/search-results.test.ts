@@ -15,7 +15,7 @@ const get = vi.fn();
 beforeEach(() => {
     get.mockReset().mockResolvedValue({ data: { results: [] } });
     vi.mocked(axios.create).mockReturnValue({ get } as never);
-    Object.assign(config, { baseUrl: 'https://fixture.invalid', allowedEngines: [], defaultFormat: 'md' });
+    Object.assign(config, { baseUrl: 'https://fixture.invalid', defaultFormat: 'md' });
     vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 afterEach(() => {

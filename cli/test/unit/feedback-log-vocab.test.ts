@@ -43,7 +43,7 @@ describe('feedbackError', () => {
     });
 
     it('still classifies every search error code', () => {
-        const sample = { CONFIG_MISSING: 'x', AUTH_FAILED: 'x', RATE_LIMITED: 'x', SERVER_ERROR: 'x', NETWORK_ERROR: 'x', BAD_REQUEST: 'x', BAD_RESPONSE: 'x' } as const;
+        const sample = { CONFIG_MISSING: 'x', PROVIDER_NOT_CONFIGURED: 'x', AUTH_FAILED: 'x', RATE_LIMITED: 'x', SERVER_ERROR: 'x', NETWORK_ERROR: 'x', BAD_REQUEST: 'x', BAD_RESPONSE: 'x' } as const;
         for (const code of SEARCH_ERROR_CODES) expect(feedbackError({ code: sample[code] && code })).toBe(code);
     });
 

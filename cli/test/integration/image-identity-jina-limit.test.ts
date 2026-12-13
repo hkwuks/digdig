@@ -23,7 +23,7 @@ const originalExit = process.exitCode;
 let dir: string;
 beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'dg-provider-'));
-    Object.assign(config, { firecrawlApiKey: 'fixture', jinaApiKey: 'fixture', allowedEngines: [], defaultLimit: 10 });
+    Object.assign(config, { firecrawlApiKey: 'fixture', jinaApiKey: 'fixture', defaultLimit: 10 });
     vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 afterEach(() => {

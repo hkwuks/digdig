@@ -14,8 +14,6 @@ export function providerCliEnv(provider: 'tavily' | 'firecrawl'): NodeJS.Process
 
 export interface SearXNGConfig extends Record<`${ExternalProvider}ApiKey`, string> {
     baseUrl: string;
-    defaultEngine: string;
-    allowedEngines: string[];
     defaultLimit: number;
     defaultFormat: 'json' | 'md';
     useProxy: boolean;
@@ -29,8 +27,6 @@ export interface SearXNGConfig extends Record<`${ExternalProvider}ApiKey`, strin
 
 export const DEFAULT_CONFIG: SearXNGConfig = {
     baseUrl: '',
-    defaultEngine: '',
-    allowedEngines: [],
     defaultLimit: 10,
     defaultFormat: 'md',
     useProxy: false,
@@ -123,8 +119,6 @@ function mergeConfig(configPath: string | null): SearXNGConfig {
     config.feedbackLogging = fileConfig.feedbackLogging === true;
     config.suppressDeprecationWarnings = fileConfig.suppressDeprecationWarnings === true;
     if (fileConfig.baseUrl !== undefined) config.baseUrl = fileConfig.baseUrl;
-    if (fileConfig.defaultEngine !== undefined) config.defaultEngine = fileConfig.defaultEngine;
-    if (fileConfig.allowedEngines !== undefined) config.allowedEngines = fileConfig.allowedEngines;
     if (fileConfig.defaultLimit !== undefined) config.defaultLimit = numericFromFile('defaultLimit', fileConfig.defaultLimit, DEFAULT_CONFIG.defaultLimit);
     if (fileConfig.defaultFormat !== undefined) config.defaultFormat = fileConfig.defaultFormat;
     if (fileConfig.useProxy !== undefined) config.useProxy = fileConfig.useProxy;

@@ -11,36 +11,43 @@ it.each([
     {
         name: 'lists keyless Parallel without other tools',
         args: ['--engines-list'],
-        restrictEngines: false,
+        legacyConfig: false,
         exit: 0,
         output: { data: { engines: ['parallel'], serverUnavailable: true } },
     },
     {
-        name: 'does not use Parallel as the default search backend',
+        name: 'explains how to use a direct provider without SearXNG',
         args: ['PostgreSQL'],
-        restrictEngines: false,
+        legacyConfig: false,
         exit: 1,
-        output: { error: { code: 'CONFIG_MISSING' } },
+        output: { error: { code: 'CONFIG_MISSING' }, hint: expect.stringContaining('-e parallel') },
     },
     {
-        name: 'omits Parallel from discovery when disallowed',
+        name: 'lists Parallel even when an old config contained an allowlist',
         args: ['--engines-list'],
-        restrictEngines: true,
+        legacyConfig: true,
+        exit: 0,
+        output: { data: { engines: ['parallel'], serverUnavailable: true } },
+    },
+    {
+        name: 'uses the SearXNG default even when an old config named a direct default',
+        args: ['PostgreSQL'],
+        legacyConfig: true,
         exit: 1,
         output: { error: { code: 'CONFIG_MISSING' } },
     },
     {
-        name: 'rejects explicit Parallel selection when disallowed',
-        args: ['PostgreSQL', '-e', 'parallel'],
-        restrictEngines: true,
+        name: 'recognizes a direct engine outside the old allowlist',
+        args: ['PostgreSQL', '-e', 'deepseek'],
+        legacyConfig: true,
         exit: 1,
-        output: { error: { code: 'INVALID_ENGINES' } },
+        output: { error: { code: 'PROVIDER_NOT_CONFIGURED' } },
     },
-])('$name', async ({ args, restrictEngines, exit, output }) => {
+])('$name', async ({ args, legacyConfig, exit, output }) => {
     const home = await mkdtemp(join(tmpdir(), 'dg-parallel-'));
     try {
-        if (restrictEngines) {
-            await writeFile(join(home, 'digdig.config.json'), JSON.stringify({ allowedEngines: ['google'] }));
+        if (legacyConfig) {
+            await writeFile(join(home, 'digdig.config.json'), JSON.stringify({ defaultEngine: 'parallel', allowedEngines: ['google'] }));
         }
         const result = spawnSync(process.execPath, [cli, ...args], {
             cwd: home, env: { HOME: home, USERPROFILE: home, PATH: home }, timeout: 5_000, encoding: 'utf8',

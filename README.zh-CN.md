@@ -836,13 +836,15 @@ dg 会优先查找 `PATH`、`~/.local/bin/obscura` 或 `/usr/local/bin/obscura` 
    dg -e parallel --limit 5 "TypeScript tutorial"
    ```
 
-   CLI 直接联网调用 Parallel。安装后即可运行，无需 API key、SearXNG 实例或在 Agent 中配置 MCP。如果 `allowedEngines` 里列了引擎，请把 `parallel` 加进去。[Parallel MCP 的筛选与限制](#parallel-mcp-搜索)
+   CLI 直接联网调用 Parallel。安装后即可运行，无需 API key、SearXNG 实例或在 Agent 中配置 MCP。[Parallel MCP 的筛选与限制](#parallel-mcp-搜索)
 
-3. **如需使用 SearXNG 或其他后端，先配置 CLI 再搜索：**
+3. **如果平时使用 SearXNG，先配置服务器地址再搜索：**
    ```bash
    dg init
    dg "TypeScript tutorial"
    ```
+
+   如果只用直连服务，在 SearXNG 地址提示处输入 `-`，搜索时用 `-e` 选择后端。
 
 ---
 
@@ -888,16 +890,16 @@ dg 会优先查找 `PATH`、`~/.local/bin/obscura` 或 `/usr/local/bin/obscura` 
 | `dg review-list <session>` | 列出审核结论 |
 | `dg graph-pending <session>` | 列出待重新确认来源的图事实 |
 | `dg source-relations <session> --claim-id <id> [--data-file <path>]` | 查看或记录来源判断 |
-| `dg --health` | 检查 SearXNG 后端健康状态（Ollama/DeepSeek 没有健康检查接口） |
+| `dg --health` | 检查 SearXNG 服务器的健康状态 |
 | `dg --engines-list` | 查看 CLI 的搜索引擎和服务配置 |
-| `dg --categories-list` | 列出可用分类 |
+| `dg --categories-list` | 查看 SearXNG 服务器的分类 |
 | `dg --help` | 显示帮助信息 |
 
 ### 搜索选项
 
 | 选项 | 说明 |
 |------|------|
-| `-e, --engines <list>` | 逗号分隔的搜索引擎列表（如 `google,github`）；`ollama`、`deepseek`、`exa`、`tavily`、`firecrawl`、`jina` 会改走对应后端而不是 SearXNG |
+| `-e, --engines <list>` | 用逗号分隔引擎名。`ollama`、`deepseek`、`exa`、`tavily`、`firecrawl`、`jina`、`parallel` 选择 dg 直连服务。其他引擎名交给 SearXNG |
 | `-c, --categories <list>` | 逗号分隔的分类列表（如 `it,science`） |
 | `-l, --limit <n>` | 最大结果数（默认：10） |
 | `-p, --page <n>` | 请求页码（在 SearXNG 中为起始页） |
@@ -951,8 +953,6 @@ dg --categories-list
 | 字段 | 用途 | 默认值 |
 |---|---|---|
 | `baseUrl` | SearXNG 实例地址 | `""` |
-| `defaultEngine` | 默认引擎 | `""` |
-| `allowedEngines` | 允许使用的引擎列表 | `[]` |
 | `defaultLimit` | 搜索结果数 | `10` |
 | `defaultFormat` | 默认输出格式 | `"md"` |
 | `useProxy` | 为 SearXNG 启用代理 | `false` |
@@ -971,7 +971,9 @@ dg --categories-list
 
 dg 也可复用已认证的 Tavily 或官方 Firecrawl CLI。Tavily CLI 支持限额内的免密模式。请不要把密钥提交到仓库。
 
-`dg --engines-list` 的 `providers` 区分 `not_configured` 与 `unverified`：后者只表示已配置或本机工具可启动，不代表密钥有效；不会向外部搜索服务发送付费探测。SearXNG 的引擎发现仍可能访问其 `/config`。实际搜索返回的 `providerResults` 按查询和工具报告成功/失败、`received`（服务返回数量）和 `returned`（过滤、融合和限制后返回数量）；同时指定会话并成功写入时，返回结果已在该会话中。Agent 应先使用这些结果，只有零结果、失败、不支持或仍有证据缺口时才考虑补充外部搜索；主动刷新和独立验证仍可按需进行。会话写入失败时，`partialResults` 可帮助恢复已获得的结果，`sessionWrite: unconfirmed` 表示需先检查会话，不要直接重复请求。
+`dg --engines-list` 用 `sources.server` 列出 SearXNG 服务器的引擎，用 `sources.local` 列出已配置的 dg 直连服务。`-e` 参数表中的七个直连名称由 dg 保留，SearXNG 返回的同名项会从 `sources.server` 中省略。发现时可能访问 SearXNG 的 `/config`。`unverified` 表示直连配置已就绪，实际搜索才能确认访问是否成功。
+
+混合搜索保留成功后端的结果，并在 `providerResults` 中逐项报告各后端状态。缺配置的后端也列为失败，其余选中的后端继续搜索。`received` 是服务返回的数量，`returned` 是过滤、融合和限制后返回的数量。指定会话并成功写入时，结果已保存在会话中。结果为空、后端失败、筛选条件不受支持或证据有缺口时，可以再补充搜索。会话写入失败时，可用 `partialResults` 恢复结果，并按 `sessionWrite: unconfirmed` 先检查会话再决定是否重试。
 
 SearXNG 从起始页开始读取，去重后的有效结果不足 `--limit` 时自动翻页。遇到空页或重复页即停止。续页请求失败时保留此前的结果，并在回执中标明失败页码。`received` 包含所有已收到的行，包括重复项。同一批查询去掉首尾空格后完全相同的只执行一次，保留首次顺序。Markdown 先显示直接答案，再列网页链接。
 
@@ -993,11 +995,11 @@ Jina 搜索按实际请求条数发送一次请求，上限为 20 条。Firecraw
 
 Jina 搜索的 `contentCompleteness: unverified` 表示正文完整性未确认；`--quality` 会提示可能受影响的历史记录，不改写会话。独立 Agent 的并发调用不会被自动拦截或跨进程去重。
 
-引擎选择依次使用显式 `--engines`、`defaultEngine`、`allowedEngines`；均为空时由后端选择默认引擎。非空允许列表也会约束默认引擎。外部提供商通常需要 API 密钥，且可能产生费用；已安装的 Tavily CLI 也可以使用其无密钥模式。
+用 `-e` 选择本次搜索的引擎。省略时使用 SearXNG 服务器的默认引擎。SearXNG 的服务器引擎由它自己的 `settings.yml` 管理。直连服务通常需要 API 密钥，且可能产生费用。已安装的 Tavily CLI 也可以使用无密钥模式。
 
 #### Parallel MCP 搜索
 
-选择 `parallel` 后，dg 会直接联网调用 Parallel 的 MCP 网页搜索服务，无需 API key、SearXNG 或在 Agent 宿主中配置 MCP。如果配置了非空的 `allowedEngines`，请将 `parallel` 加入列表。运行 `dg --engines-list` 可查看该引擎是否列出。
+选择 `parallel` 后，dg 会直接联网调用 Parallel 的 MCP 网页搜索服务，无需 API key、SearXNG 或在 Agent 宿主中配置 MCP。运行 `dg --engines-list` 可在 dg 直连引擎里看到它。
 
 ```bash
 dg -e parallel --limit 5 "PostgreSQL backup site:postgresql.org"
@@ -1017,8 +1019,6 @@ dg 对每条查询最多返回 10 条 Parallel 结果。`site:` 和 `-site:` 接
 ```json
 {
   "baseUrl": "http://localhost:8080",
-  "defaultEngine": "",
-  "allowedEngines": [],
   "defaultLimit": 10,
   "defaultFormat": "md",
   "useProxy": false,
@@ -1309,7 +1309,7 @@ dg extract --urls "https://complex-page.com" --session <session-name> --jina
 - 确保与任何 SearXNG 实例配置兼容
 - 向 SearXNG 实例添加新引擎会自动在 CLI 中生效
 
-使用 `dg --engines-list` 和 `dg --categories-list` 查看服务器可用项。
+用 `dg --engines-list` 同时查看 SearXNG 和 dg 直连引擎，用 `dg --categories-list` 查看 SearXNG 的分类。
 
 ### 输出格式
 

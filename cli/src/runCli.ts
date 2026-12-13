@@ -367,6 +367,10 @@ function formatSessionReportAsMarkdown(data: any): string {
 const EXTERNAL_PROVIDERS = [...KEYED_PROVIDERS, 'parallel'] as const;
 type ExternalProvider = typeof EXTERNAL_PROVIDERS[number];
 
+function isDirectProvider(engine: string): engine is ExternalProvider {
+    return EXTERNAL_PROVIDERS.includes(engine as ExternalProvider);
+}
+
 /**
  * Search providers reachable through `--engines` magic words. Each is selected
  * by placing its name in the engine list; every other name goes to SearXNG.
@@ -399,7 +403,7 @@ async function configuredExternalProviders() {
     const firecrawlCli = await installedFirecrawlStatus();
     if (!providers.includes('firecrawl') && firecrawlCli === 'authenticated') providers.push('firecrawl');
     if (!providers.includes('tavily') && (tavilyCli === 'authenticated' || tavilyCli === 'keyless')) providers.push('tavily');
-    if (!config.allowedEngines.length || config.allowedEngines.includes('parallel')) providers.push('parallel');
+    providers.push('parallel');
     const details = EXTERNAL_PROVIDERS.map(provider => ({
         provider, configured: providers.includes(provider), access: providers.includes(provider) ? 'unverified' as const : 'not_configured' as const,
         ...(provider === 'tavily' ? { cliStatus: tavilyCli } : provider === 'firecrawl' ? { cliStatus: firecrawlCli } : {}),
@@ -442,46 +446,40 @@ function summarizeAttempts(attempts: SearchAttempt[], returnedKeys: Set<string>)
 interface ProviderSearchPlan {
     tavilyCli: boolean;
     firecrawlCli: boolean;
-    /** Selected providers available to the CLI, in a stable order. */
-    usable: ExternalProvider[];
-    /** Providers named in `--engines` that the caller cannot reach. */
-    unconfigured: ExternalProvider[];
-    /** Engine names left for SearXNG once the magic words are removed. */
+    providers: Array<{ provider: ExternalProvider; configured: boolean }>;
     sxngEngines: string[];
+    searchSearXNG: boolean;
 }
 
 function planProviderSearch(engines: string[], tavilyCli = false, firecrawlCli = false): ProviderSearchPlan {
-    const selected = EXTERNAL_PROVIDERS.filter(p => engines.includes(p));
-    const usable = selected.filter(p => p === 'parallel' || config[`${p}ApiKey`] || (p === 'tavily' && tavilyCli) || (p === 'firecrawl' && firecrawlCli));
+    const providers = EXTERNAL_PROVIDERS.filter(provider => engines.includes(provider)).map(provider => ({
+        provider,
+        configured: provider === 'parallel' || Boolean(config[`${provider}ApiKey`])
+            || (provider === 'tavily' && tavilyCli) || (provider === 'firecrawl' && firecrawlCli),
+    }));
+    const sxngEngines = engines.filter(engine => !isDirectProvider(engine));
     return {
-        tavilyCli, firecrawlCli,
-        usable,
-        unconfigured: selected.filter(p => !usable.includes(p)),
-        sxngEngines: engines.filter(e => !EXTERNAL_PROVIDERS.includes(e as ExternalProvider)),
+        tavilyCli, firecrawlCli, providers, sxngEngines,
+        searchSearXNG: engines.length === 0 || sxngEngines.length > 0,
     };
 }
 
-/**
- * Run every provider the plan selects for one query. SearXNG is queried unless
- * a configured provider fully covers the request, which keeps a lone
- * `-e ollama` from also hitting SearXNG. The SearXNG response is returned
- * separately because it owns the envelope metadata when it participates.
- */
 async function searchOneQuery(
     service: SearXNGService,
     plan: ProviderSearchPlan,
     searchOptions: SearchOptions,
     limit: number
-): Promise<{ providerResponses: SearchResponse[]; sxngResponse: SearchResponse | null; limitNotes: LimitNote[]; attempts: SearchAttempt[] }> {
-    if (plan.usable.length === 0 || plan.sxngEngines.length > 0) assertSearXNGConfig();
-    const providerResponses: SearchResponse[] = [];
+): Promise<{ limitNotes: LimitNote[]; attempts: SearchAttempt[] }> {
     const attempts: SearchAttempt[] = [];
     const limitNotes: LimitNote[] = [];
-    for (const provider of plan.usable) {
+    for (const { provider, configured } of plan.providers) {
         const { params, forwarded } = provider === 'parallel' ? { params: {}, forwarded: [] } : directFilters(provider, searchOptions);
         const started = Date.now();
         feedbackLog('provider', 'start', { provider });
         try {
+            if (!configured) {
+                throw new SearchError('PROVIDER_NOT_CONFIGURED', `Search provider unavailable to the dg CLI: ${provider}`, provider);
+            }
             const response = provider === 'tavily' && plan.tavilyCli
                 ? await installedTavilySearch(searchOptions.query, limit, params)
                 : provider === 'firecrawl' && plan.firecrawlCli ? await installedFirecrawlSearch(searchOptions.query, limit, params)
@@ -493,7 +491,6 @@ async function searchOneQuery(
             // not a downgrade this invocation caused.
             const applied = PROVIDER_IMPLS[provider].maxResults;
             if (limit > applied) limitNotes.push({ provider, requested: limit, applied });
-            providerResponses.push(response);
             attempts.push({ provider, query: searchOptions.query, mapped: forwarded, status: 'ok', response });
         } catch (error) {
             feedbackLog('provider', 'error', { provider, durationMs: Date.now() - started, error: feedbackError(error) });
@@ -501,29 +498,24 @@ async function searchOneQuery(
         }
     }
 
-    let sxngResponse: SearchResponse | null = null;
-    if (plan.usable.length === 0 || plan.sxngEngines.length > 0) {
+    if (plan.searchSearXNG) {
         const started = Date.now();
         feedbackLog('provider', 'start', { provider: 'searxng' });
         try {
-            sxngResponse = await service.search({
+            assertSearXNGConfig();
+            const response = await service.search({
                 ...searchOptions,
-                engines: plan.sxngEngines.length > 0 ? plan.sxngEngines : searchOptions.engines,
+                engines: plan.sxngEngines,
             });
-            feedbackLog('provider', 'ok', { provider: 'searxng', durationMs: Date.now() - started, count: sxngResponse.results.length });
-            attempts.push({ provider: 'searxng', query: searchOptions.query, status: 'ok', response: sxngResponse });
+            feedbackLog('provider', 'ok', { provider: 'searxng', durationMs: Date.now() - started, count: response.results.length });
+            attempts.push({ provider: 'searxng', query: searchOptions.query, status: 'ok', response });
         } catch (error) {
             feedbackLog('provider', 'error', { provider: 'searxng', durationMs: Date.now() - started, error: feedbackError(error) });
             attempts.push({ provider: 'searxng', query: searchOptions.query, status: 'error', error });
         }
     }
 
-    return { providerResponses, sxngResponse, limitNotes, attempts };
-}
-
-/** Attribute a result to the tool that produced it, for session origin records. */
-function originTool(engine: string): string {
-    return EXTERNAL_PROVIDERS.includes(engine as ExternalProvider) ? engine : 'digdig';
+    return { limitNotes, attempts };
 }
 
 async function runSearchInner(
@@ -579,58 +571,25 @@ async function runSearchInner(
         console.log(JSON.stringify(createErrorEnvelope('INVALID_ENGINES', 'At least one engine must be specified'), null, 2));
         return 1;
     }
-    const engines = options.engines ?? (config.defaultEngine ? [config.defaultEngine] : config.allowedEngines);
-    if (config.allowedEngines.length > 0) {
-        const invalid = engines.filter(e => !config.allowedEngines.includes(e));
-        if (invalid.length > 0) {
-            feedbackLog('validation', 'error', { error: 'INVALID_ENGINES' });
-            const envelope = createErrorEnvelope(
-                'INVALID_ENGINES',
-                `Engines not allowed: ${invalid.join(', ')}`,
-                { hint: `Allowed engines: ${config.allowedEngines.join(', ')}` }
-            );
-            console.log(JSON.stringify(envelope, null, 2));
-            return 1;
-        }
-    }
+    const engines = options.engines ?? [];
 
     const tavilyStatus = engines.includes('tavily') ? await installedTavilyStatus() : 'not_installed';
     const tavilyCli = tavilyStatus === 'authenticated' || (tavilyStatus === 'keyless' && !config.tavilyApiKey);
     const firecrawlCli = engines.includes('firecrawl') && await installedFirecrawlStatus() === 'authenticated';
-
-    // A selected provider without its API key cannot run. Failing loudly beats
-    // silently answering from SearXNG, which would make the provider look active.
-    if (engines.length > 0) {
-        const unconfigured = planProviderSearch(engines, tavilyCli, firecrawlCli).unconfigured;
-        if (unconfigured.length > 0) {
-            feedbackLog('validation', 'error', { error: 'PROVIDER_NOT_CONFIGURED' });
-            const directHints = unconfigured.map(provider => {
-                const keyHint = `Run dg init or set "${provider}ApiKey" in digdig.config.json.`;
-                if (provider === 'tavily') return `${keyHint} The tvly CLI is also supported.`;
-                if (provider === 'firecrawl') return `${keyHint} An authenticated official firecrawl CLI is also supported.`;
-                return keyHint;
-            });
-            const envelope = createErrorEnvelope(
-                'PROVIDER_NOT_CONFIGURED',
-                `Search provider unavailable to the dg CLI: ${unconfigured.join(', ')}`,
-                { hint: [...directHints, hostSearchHint].join(' ') }
-            );
-            console.log(JSON.stringify(envelope, null, 2));
-            return 1;
-        }
-    }
+    const plan = planProviderSearch(engines, tavilyCli, firecrawlCli);
+    const canSearch = plan.searchSearXNG || plan.providers.some(route => route.configured);
 
     feedbackLog('validation', 'ok', { count: queries.length });
     const limit = options.limit ?? config.defaultLimit;
 
-    if (options.session) {
+    if (options.session && canSearch) {
         const resolved = resolveSessionPath(options.session);
         options.session = resolved;
         initSessionDir(resolved, options.owner, options.desc, options.query);
     }
 
     // Pre-search redundancy check
-    if (options.redundancy && options.session) {
+    if (options.redundancy && options.session && canSearch) {
         feedbackLog('redundancy', 'start', { count: queries.length });
         const history = loadSessionQueryHistory(options.session);
         const redundancyConfig: RedundancyConfig = {
@@ -757,8 +716,6 @@ async function runSearchInner(
 
         // One invocation, N queries: the only difference from a single query is
         // how many responses land in the array.
-        const plan = planProviderSearch(engines, tavilyCli, firecrawlCli);
-        const responses: SearchResponse[] = [];
         // One note per provider across every query in this invocation: repeating
         // "ollama capped at 10" once per query would bury the fact in noise.
         const limitNotes: LimitNote[] = [];
@@ -770,16 +727,16 @@ async function runSearchInner(
                 ...filters,
                 limit,
             };
-            const { providerResponses, sxngResponse, limitNotes: notes, attempts: queryAttempts } = await searchOneQuery(service, plan, searchOptions, limit);
+            const { limitNotes: notes, attempts: queryAttempts } = await searchOneQuery(service, plan, searchOptions, limit);
             attempts.push(...queryAttempts);
             if (options.session && queryAttempts.some(attempt => attempt.status === 'ok')) searchRound = recordSuccessfulQuery(options.session, query, searchRound);
             for (const note of notes) {
                 if (!limitNotes.some(existing => existing.provider === note.provider)) limitNotes.push(note);
             }
-            responses.push(...providerResponses);
-            if (sxngResponse) responses.push(sxngResponse);
         }
 
+        const successful = attempts.filter(attempt => attempt.status === 'ok');
+        const responses = successful.map(attempt => attempt.response);
         if (!responses.length) {
             const failure = attempts.find(attempt => attempt.status === 'error');
             if (failure?.status === 'error') throw failure.error;
@@ -797,7 +754,10 @@ async function runSearchInner(
             sessionSnapshot,
             onlyCurrent: Boolean(options.session),
             limit,
-            toolFor: engine => originTool(engine),
+            toolForResponse: index => {
+                const provider = successful[index].provider;
+                return provider === 'searxng' ? 'digdig' : provider;
+            },
         });
 
         feedbackLog('fusion', 'ok', { durationMs: Date.now() - fusionStarted, count: fusion.fused.length, total: fusion.display.length });
@@ -875,9 +835,16 @@ async function runSearchInner(
         // request never touched. An unclassified error now reports neither:
         // calling it retryable is a claim this catch cannot support.
         if (error instanceof SearchError) {
+            let hint = error.hint;
+            if (error.code === 'CONFIG_MISSING') {
+                hint += ' To use a dg direct provider, select it with -e, for example: dg -e parallel "<query>".';
+            }
+            if (error.code === 'CONFIG_MISSING' || error.code === 'PROVIDER_NOT_CONFIGURED') {
+                hint += ` ${hostSearchHint}`;
+            }
             const envelope = createErrorEnvelope(error.code, error.message, {
                 retryable: error.retryable,
-                hint: error.code === 'CONFIG_MISSING' ? `${error.hint} ${hostSearchHint}` : error.hint,
+                hint,
                 details: { provider: error.provider, ...(error.status === undefined ? {} : { status: error.status }), ...(attempts.length ? { providerResults: summarizeAttempts(attempts, new Set()) } : {}), ...searchFilterScope(filters, attempts) },
             });
             console.log(JSON.stringify(envelope, null, 2));
@@ -934,10 +901,10 @@ export function createProgram(argv: string[] = []): Command {
 
     program
         .name('dg')
-        .description('dg (digdig) - Web Search Tool (SearXNG, Ollama, DeepSeek)')
+        .description('dg (digdig) - Multi-backend web search')
         .version(pkg.version)
         .argument('[query]', 'Search query')
-        .option('-e, --engines <engines>', `Comma-separated list of search engines; "${EXTERNAL_PROVIDERS.join('"/"')}" route to non-SearXNG providers (Parallel MCP is keyless)`)
+        .option('-e, --engines <engines>', `Comma-separated engine names. dg direct providers: ${EXTERNAL_PROVIDERS.join(', ')}. Omit -e to use the SearXNG defaults.`)
         .option('-c, --categories <cats>', 'Comma-separated list of categories')
         .option('-l, --limit <n>', 'Maximum number of results', parseLimit)
         .option('-p, --page <n>', 'Page number (SearXNG starts here and fetches more if needed)', parseLimit)
@@ -957,9 +924,9 @@ export function createProgram(argv: string[] = []): Command {
         .option('--approve-stdin', 'Read the approval array from stdin')
         .option('--skip-stdin', 'Read the skip array from stdin')
         .option('--unskip-stdin', 'Read the restore array from stdin')
-        .option('--health', 'Check the SearXNG backend health (Ollama/DeepSeek have no health endpoint)')
-        .option('--engines-list', 'List CLI search engines and provider configuration')
-        .option('--categories-list', 'List available categories')
+        .option('--health', 'Check the SearXNG server health')
+        .option('--engines-list', 'List SearXNG engines and dg direct provider configuration')
+        .option('--categories-list', 'List categories from the SearXNG server')
         .allowUnknownOption(false);
 
     program
@@ -1689,7 +1656,7 @@ async function runCliProtected(args: string[], service: SearXNGService): Promise
 
         if (opts.enginesList) {
             try {
-                const serverEngines = (await service.getEngines()).filter(engine => engine !== 'parallel');
+                const serverEngines = (await service.getEngines()).filter(engine => !isDirectProvider(engine));
                 const { providers: configuredProviders, tavilyCli, details } = await configuredExternalProviders();
 
                 // Both empty is a legitimate-looking but useless answer: nothing

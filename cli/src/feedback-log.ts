@@ -25,13 +25,12 @@ const providers = [...SEARCH_PROVIDERS, 'defuddle', 'obscura', 'unknown'] as con
 /**
  * The error vocabulary, likewise derived.
  *
- * `INVALID_LIMIT`, `MISSING_QUERY`, `INVALID_ENGINES` and
- * `PROVIDER_NOT_CONFIGURED` are the validation-stage envelope codes; the log
- * records which one an invocation failed on instead of collapsing all four
+ * `INVALID_LIMIT`, `MISSING_QUERY` and `INVALID_ENGINES` are validation-stage
+ * envelope codes. The log records which one an invocation failed on instead of collapsing them
  * into a single `validation` string. `unknown` stays as the classifier's floor
  * for anything unclassified.
  */
-const errors = [...SEARCH_ERROR_CODES, ...SESSION_ERROR_CODES, 'INVALID_LIMIT', 'MISSING_QUERY', 'INVALID_ENGINES', 'PROVIDER_NOT_CONFIGURED', 'unknown'] as const;
+const errors = [...SEARCH_ERROR_CODES, ...SESSION_ERROR_CODES, 'INVALID_LIMIT', 'MISSING_QUERY', 'INVALID_ENGINES', 'unknown'] as const;
 type Event = typeof events[number];
 type Status = typeof statuses[number];
 type Provider = typeof providers[number];

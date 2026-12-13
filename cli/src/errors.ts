@@ -30,6 +30,8 @@
 export const SEARCH_ERROR_CODES = [
     /** Missing or invalid SearXNG endpoint. */
     'CONFIG_MISSING',
+    /** No local access configured for a selected direct provider. */
+    'PROVIDER_NOT_CONFIGURED',
     /** 401 / 403 — the credential is wrong or missing. Never retryable. */
     'AUTH_FAILED',
     /** 429 — ask again later. */
@@ -106,6 +108,12 @@ export class SearchError extends Error {
         switch (this.code) {
             case 'CONFIG_MISSING':
                 return 'Set a valid HTTP(S) baseUrl in digdig.config.json.';
+            case 'PROVIDER_NOT_CONFIGURED': {
+                const keyHint = `Run dg init or set "${this.provider}ApiKey" in digdig.config.json.`;
+                if (this.provider === 'tavily') return `${keyHint} The tvly CLI is also supported.`;
+                if (this.provider === 'firecrawl') return `${keyHint} An authenticated official firecrawl CLI is also supported.`;
+                return keyHint;
+            }
             case 'AUTH_FAILED': {
                 if (this.provider === 'searxng') {
                     return `${label} rejected the request as unauthorised. Check the server's access policy or any reverse proxy in front of it.`;

@@ -30,8 +30,8 @@ export interface FusionInput {
     /** When true, only results this invocation produced are displayed. */
     onlyCurrent: boolean;
     limit: number;
-    /** Maps a result's engine to the tool that should be recorded as its origin. */
-    toolFor?: (engine: string) => string;
+    /** Maps a response's route to the tool recorded as its origin. */
+    toolForResponse?: (index: number) => string;
 }
 
 export interface FusionOutput {
@@ -43,11 +43,6 @@ export interface FusionOutput {
     originsByKey: Map<string, ResultOrigin[]>;
     /** Keys that this invocation produced (as opposed to history). */
     currentKeys: Set<string>;
-}
-
-/** Attribute a result to the tool that produced it, for session origin records. */
-export function originTool(engine: string, externalProviders: readonly string[]): string {
-    return externalProviders.includes(engine) ? engine : 'digdig';
 }
 
 /**
@@ -120,7 +115,7 @@ export function fuseResults(input: FusionInput): FusionOutput {
             if (!current.has(key) || (result.contentType === 'extracted' && current.get(key)?.contentType !== 'extracted')) current.set(key, result);
             const origins = originsByKey.get(key) ?? [];
             origins.push({
-                tool: (input.toolFor ?? (() => 'digdig'))(result.engine),
+                tool: input.toolForResponse?.(index) ?? 'digdig',
                 engine: result.engine,
                 query: response.query,
             });

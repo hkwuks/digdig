@@ -850,13 +850,15 @@ dg first checks for an installed Obscura on `PATH`, at `~/.local/bin/obscura`, o
    dg -e parallel --limit 5 "TypeScript tutorial"
    ```
 
-   This connects directly to Parallel over the internet. You can run it immediately after installation without an API key, a SearXNG instance, or MCP setup in your Agent. If `allowedEngines` contains a list of engines, add `parallel` to it. [Parallel MCP filters and limits](#parallel-mcp-search)
+   This connects directly to Parallel over the internet. You can run it immediately after installation without an API key, a SearXNG instance, or MCP setup in your Agent. [Parallel MCP filters and limits](#parallel-mcp-search)
 
-3. **To use SearXNG or another backend, configure the CLI and search:**
+3. **To use SearXNG for default searches, configure its server URL and search:**
    ```bash
    dg init
    dg "TypeScript tutorial"
    ```
+
+   For direct-only setup, enter `-` at the SearXNG URL prompt and select a provider with `-e` when you search.
 
 ---
 
@@ -902,16 +904,16 @@ dg first checks for an installed Obscura on `PATH`, at `~/.local/bin/obscura`, o
 | `dg source-relations <session> --claim-id <id> [--data-file <path>]` | Inspect or record source judgments |
 | `dg review-list <session>` | List reviews |
 | `dg graph-pending <session>` | List graph facts awaiting source reconfirmation |
-| `dg --health` | Check the SearXNG backend health (Ollama/DeepSeek have no health endpoint) |
+| `dg --health` | Check the SearXNG server health |
 | `dg --engines-list` | List CLI search engines and provider configuration |
-| `dg --categories-list` | List available categories |
+| `dg --categories-list` | List categories from the SearXNG server |
 | `dg --help` | Show help message |
 
 ### Search Options
 
 | Option | Description |
 |--------|-------------|
-| `-e, --engines <list>` | Comma-separated list of search engines (e.g., `google,github`); `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl` and `jina` route to those providers instead of SearXNG |
+| `-e, --engines <list>` | Comma-separated engine names. `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl`, `jina`, and `parallel` select dg direct providers. Other engine names go to SearXNG |
 | `-c, --categories <list>` | Comma-separated list of categories (e.g., `it,science`) |
 | `-l, --limit <n>` | Maximum number of results (default: 10) |
 | `-p, --page <n>` | Requested page (starting page for SearXNG) |
@@ -965,8 +967,6 @@ Run `dg init` for everyday use to save your settings in `~/digdig/digdig.config.
 | Field | Purpose | Default |
 |---|---|---|
 | `baseUrl` | SearXNG instance URL | `""` |
-| `defaultEngine` | Default engine | `""` |
-| `allowedEngines` | Allowed engine list | `[]` |
 | `defaultLimit` | Search result limit | `10` |
 | `defaultFormat` | Default output format | `"md"` |
 | `useProxy` | Use a proxy for SearXNG | `false` |
@@ -979,7 +979,9 @@ Run `dg init` for everyday use to save your settings in `~/digdig/digdig.config.
 
 For providers that use API keys, `dg init` saves them in the `ollamaApiKey`, `deepseekApiKey`, `exaApiKey`, `tavilyApiKey`, `firecrawlApiKey`, and `jinaApiKey` fields. The wizard hides key input. Press Enter to skip a service or keep its saved key. When upgrading from environment-based configuration, enter the settings you use in this file.
 
-`dg --engines-list` reports provider configuration as `not_configured` or `unverified`: configuration is not proof of valid authentication, and external providers are not queried for a paid probe. SearXNG discovery may still request its `/config` endpoint. Search output includes `providerResults` per query and provider: `received` is the provider response count; `returned` is the number included after filtering, fusion and limits. A successful session call has already saved the returned results. Agents should use them before searching externally; zero results, failures, unsupported capabilities or an evidence gap can justify a follow-up. A session error can include `partialResults` and `sessionWrite: unconfirmed` so the caller can inspect and import rather than repeat a paid search.
+`dg --engines-list` reports engine names from the SearXNG server in `sources.server` and configured dg direct providers in `sources.local`. The seven direct names shown under `-e` are reserved by dg. A matching name in the SearXNG response is omitted from `sources.server`. Discovery can query the SearXNG `/config` endpoint. An `unverified` direct provider still needs a real search to establish access.
+
+Mixed searches return results from the routes that succeed and report the outcome of each route in `providerResults`. A route with missing configuration appears there as an error while the other selected routes continue. `received` counts the provider response and `returned` counts results included after filtering, fusion and limits. A successful session call has already saved the returned results. Agents can supplement those results when a route returns zero results, fails, skips an unsupported filter, or leaves an evidence gap. A session error can include `partialResults` and `sessionWrite: unconfirmed` so the caller can inspect and import before repeating a paid search.
 
 SearXNG reads further pages when the starting page has fewer than `--limit` usable, distinct results. It stops at an empty or repeated page. If a later page fails, the receipt identifies the failed page and keeps earlier results. `received` counts all rows fetched, including duplicates. Within a batch, queries that match after trimming surrounding whitespace run once in their original order. Markdown shows direct answers before web links.
 
@@ -1005,11 +1007,11 @@ For interactive research, let the Agent call a suitable search tool already avai
 
 A single-fact lookup can use the host response directly. For multi-round research, pipe each host result batch into `dg results-add <session> --kind search --tool <tool> --query "<original query>" --data-stdin`, reusing one session name. Use `--kind extracted` for an assessed page body with its extractor. If an import fails, retry missing records from the original response. Hosts that pass tool output directly to code can return just the import counts to the model. See [Importing Agent results](skills/digdig/references/importing-agent-results.md).
 
-Engine selection uses explicit `--engines`, then `defaultEngine`, then `allowedEngines`; when all are empty, the backend chooses its defaults. A nonempty allowlist also restricts the default engine. External providers generally require API keys and may incur charges; an installed Tavily CLI can also use its keyless mode.
+Use `-e` to select engines for a search. Omit it to use the SearXNG server's default engines. SearXNG manages its engine configuration in `settings.yml`. Direct providers generally require API keys and may incur charges. An installed Tavily CLI can also use its keyless mode.
 
 #### Parallel MCP search
 
-Select `parallel` to call Parallel's MCP web search directly from dg. It needs an internet connection and works without an API key, SearXNG, or an MCP server configured in your Agent host. If `allowedEngines` is nonempty, include `parallel` in the list. Run `dg --engines-list` to check whether it is listed.
+Select `parallel` to call Parallel's MCP web search directly from dg. It needs an internet connection and works without an API key, SearXNG, or an MCP server configured in your Agent host. Run `dg --engines-list` to see it among dg's direct providers.
 
 ```bash
 dg -e parallel --limit 5 "PostgreSQL backup site:postgresql.org"
@@ -1029,8 +1031,6 @@ Create `digdig.config.json`:
 ```json
 {
   "baseUrl": "http://localhost:8080",
-  "defaultEngine": "",
-  "allowedEngines": [],
   "defaultLimit": 10,
   "defaultFormat": "md",
   "useProxy": false,
@@ -1314,7 +1314,7 @@ Unlike other CLI tools that hardcode supported engines and categories, this tool
 - This ensures compatibility with any SearXNG instance configuration
 - Adding new engines to your SearXNG instance automatically makes them available in the CLI
 
-Use `dg --engines-list` and `dg --categories-list` to see what's available on your server.
+Use `dg --engines-list` to see both SearXNG and dg direct engines. Use `dg --categories-list` for the SearXNG server's categories.
 
 ### Output Format
 

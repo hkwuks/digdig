@@ -140,7 +140,7 @@ describe('fuseResults', () => {
             ],
             onlyCurrent: false,
             limit: 0,
-            toolFor: engine => (engine === 'deepseek' ? 'deepseek' : 'digdig'),
+            toolForResponse: index => (index === 0 ? 'digdig' : 'deepseek'),
         });
 
         const key = resultUrlKey(output.display[0]);
