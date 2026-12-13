@@ -13,7 +13,7 @@ description: "Search the web for current facts, documentation, comparisons, and 
 | Script, benchmark, explicit dg invocation, or dg multi-query/provider fusion | Run dg directly. Use `-e` to select providers or SearXNG engines and `--queries` for multiple queries. |
 | User specifies a provider, engine, or private instance | Use a route that reaches that source and respects the user's tool restrictions. If none is available, report the limitation. |
 
-This rule applies to SearXNG and its engines, Exa, Tavily, Firecrawl, Jina, Ollama, DeepSeek, and host-only search tools. Inspect the host's available tools for the interactive route. `dg --engines-list` describes the CLI route.
+This rule applies to SearXNG engines, dg direct providers, and host-only search tools. Inspect the host's available tools for the interactive route. `dg --engines-list` describes the CLI route.
 
 For a single fact (L1), use the result directly. For multi-round research (L2/L3), pick one session name from the start. Import host results into it with their actual tool and query. A successful native search with `--session` already stores its results.
 
@@ -77,9 +77,9 @@ dg doc-search <session> <query> --path <p>  # Search indexed docs & inject into 
 dg init                       # Optional direct provider keys, entered locally by the user
 dg session-list               # List workspace sessions
 dg session-delete --older 24  # Delete old sessions
-dg --engines-list             # Inspect CLI engines and provider configuration
+dg --engines-list             # Inspect SearXNG engines and dg direct providers
 dg --categories-list          # List available categories
-dg --health                   # Check server status
+dg --health                   # Check SearXNG server status
 ```
 
 ## Search Options
@@ -88,7 +88,7 @@ Try `dg -e parallel "PostgreSQL backup site:postgresql.org"` with [Parallel MCP]
 
 | Option | Example | Purpose |
 |--------|---------|---------|
-| `-e, --engines` | `-e google,github` | Specific search engines (`ollama` / `deepseek` route to those backends instead of SearXNG) |
+| `-e, --engines` | `-e google,github` | `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl`, `jina`, and `parallel` select dg direct providers. Other engine names go to SearXNG |
 | `-c, --categories` | `-c it,science` | Filter by category |
 | `-l, --limit` | `-l 20` | Max results (default: 10) |
 | `-p, --page` | `-p 2` | Pagination |
@@ -132,7 +132,7 @@ dg extract --urls "https://spa-site.com" --session <session-name> --jina
 
 - Use the results of the first call. Search again when there is a specific evidence gap, a request for independent confirmation, or a need for fresher information.
 - For a host search in a session, import discovery snippets with `results-add --kind search`. Use `--kind extracted` only for a page body whose provenance and completeness you assessed, and record its extractor. Pipe the records directly where the host supports it. See [Importing Agent results](references/importing-agent-results.md).
-- For direct dg calls, inspect `providerResults` for status and for the counts received from the provider and returned to the caller. A configured provider is `unverified` until used. Engine discovery may request the SearXNG `/config` endpoint. Jina search marks body completeness as `unverified`.
+- For direct dg calls, inspect `providerResults` for each route's status and the counts received and returned. In a mixed search, configured routes still run when another selected route lacks configuration. For discovery, `sources.server` comes from SearXNG `/config` and `sources.local` lists configured direct providers. The seven direct names are reserved by dg. A configured provider is `unverified` until used. Jina search marks body completeness as `unverified`.
 - On import failure, keep the original records, check the session and retry the missing records. For a native session error with `sessionWrite: unconfirmed`, recover from `partialResults` the same way.
 
 ## Deep Search

@@ -60,12 +60,21 @@ describe('SearXNG configuration validation', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it('rejects mixed search before calling any provider when baseUrl is invalid', async () => {
+  it('keeps the direct result and reports an invalid SearXNG baseUrl in mixed search', async () => {
     config.baseUrl = '';
     await runCli(['q', '-e', 'deepseek,google', '--format', 'json'], new SearXNGService());
-    expect(process.exitCode).toBe(1);
-    expect(JSON.parse(vi.mocked(console.log).mock.lastCall![0])).toMatchObject({ error: { code: 'CONFIG_MISSING', retryable: false } });
-    expect(providerSearch).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(0);
+    expect(JSON.parse(vi.mocked(console.log).mock.lastCall![0])).toMatchObject({
+      status: 'ok',
+      data: {
+        results: [{ engine: 'deepseek' }],
+        providerResults: [
+          { provider: 'deepseek', status: 'ok', received: 1, returned: 1 },
+          { provider: 'searxng', status: 'error', error: 'CONFIG_MISSING', retryable: false, received: 0, returned: 0 },
+        ],
+      },
+    });
+    expect(providerSearch).toHaveBeenCalledOnce();
     expect(get).not.toHaveBeenCalled();
   });
 });

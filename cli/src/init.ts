@@ -99,7 +99,7 @@ export async function initConfig(): Promise<number> {
         config.baseUrl
     );
 
-    // Configure default engine
+    console.log('\n--- dg Search Engine Selection ---');
     const currentEngine = typeof config.defaultEngine === 'string' ? config.defaultEngine : '';
     const engineChoice = await configurator.question(
         `Default search engine [${currentEngine || 'none'}] (Enter to keep, - for none)`

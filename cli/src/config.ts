@@ -143,3 +143,10 @@ function mergeConfig(configPath: string | null): SearXNGConfig {
 
 export const configPath = resolveConfigPath();
 export const config: SearXNGConfig = mergeConfig(configPath);
+
+export function invalidEngineConfigField(): 'defaultEngine' | 'allowedEngines' | undefined {
+    if (typeof config.defaultEngine !== 'string') return 'defaultEngine';
+    if (!Array.isArray(config.allowedEngines) || !config.allowedEngines.every(engine => typeof engine === 'string')) {
+        return 'allowedEngines';
+    }
+}

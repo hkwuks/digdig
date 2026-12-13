@@ -640,15 +640,89 @@ describe('provider routing', () => {
         expect(text).toContain('Limit capped: ollama (asked for 20, provider caps at 10)');
     });
 
-    it('reports unconfigured providers before any search is attempted', async () => {
+    it('keeps the configured route and reports the unconfigured route', async () => {
         config.ollamaApiKey = 'k';
         const service = stubSxng();
 
         const envelope = await run(['q', '-e', 'ollama,deepseek', '--format', 'json'], service);
 
-        expect(envelope.status).toBe('error');
-        expect(envelope.error.code).toBe('PROVIDER_NOT_CONFIGURED');
-        expect(envelope.error.message).toContain('deepseek');
+        expect(envelope.status).toBe('ok');
+        expect(envelope.data.providerResults).toEqual(expect.arrayContaining([
+            expect.objectContaining({ provider: 'ollama', status: 'ok', returned: 1 }),
+            expect.objectContaining({ provider: 'deepseek', status: 'error', error: 'PROVIDER_NOT_CONFIGURED', retryable: false }),
+        ]));
+        expect(deepseekSearch).not.toHaveBeenCalled();
         expect(service.search).not.toHaveBeenCalled();
+    });
+
+    it('keeps the direct route when SearXNG has no configured URL', async () => {
+        config.baseUrl = '';
+        config.ollamaApiKey = 'k';
+        const service = stubSxng();
+
+        const envelope = await run(['q', '-e', 'google,ollama', '--format', 'json'], service);
+
+        expect(envelope.status).toBe('ok');
+        expect(envelope.data.providerResults).toEqual(expect.arrayContaining([
+            expect.objectContaining({ provider: 'ollama', status: 'ok', returned: 1 }),
+            expect.objectContaining({ provider: 'searxng', status: 'error', error: 'CONFIG_MISSING', retryable: false }),
+        ]));
+        expect(service.search).not.toHaveBeenCalled();
+    });
+
+    it('reports all selected routes when none are configured', async () => {
+        config.baseUrl = '';
+        const service = stubSxng();
+        const envelope = await run(['q', '-e', 'google,ollama', '--format', 'json'], service);
+
+        expect(envelope.status).toBe('error');
+        expect(envelope.error.details.providerResults).toEqual(expect.arrayContaining([
+            expect.objectContaining({ provider: 'ollama', status: 'error', error: 'PROVIDER_NOT_CONFIGURED' }),
+            expect.objectContaining({ provider: 'searxng', status: 'error', error: 'CONFIG_MISSING' }),
+        ]));
+        expect(service.search).not.toHaveBeenCalled();
+        expect(ollamaSearch).not.toHaveBeenCalled();
+    });
+
+    it('lists each reserved direct engine only through dg', async () => {
+        config.ollamaApiKey = 'k';
+        const getEngines = vi.fn().mockResolvedValue([
+            'google', 'ollama', 'deepseek', 'exa', 'tavily', 'firecrawl', 'jina', 'parallel',
+        ]);
+        const envelope = await run(['--engines-list'], { getEngines });
+
+        expect(envelope.data.engines).toEqual(['google', 'ollama', 'parallel']);
+        expect(envelope.data.sources).toEqual({ server: ['google'], local: ['ollama', 'parallel'] });
+    });
+
+    it('stores a same-name engine result under the actual SearXNG route', async () => {
+        const { mkdtempSync, rmSync } = await import('node:fs');
+        const { tmpdir } = await import('node:os');
+        const { join } = await import('node:path');
+        const { loadSessionResults } = await import('../../src/deep/session.js');
+        const session = mkdtempSync(join(tmpdir(), 'dg-route-origin-'));
+        const service = { search: vi.fn().mockResolvedValue(providerResponse('ollama', 'https://sxng.test')) };
+
+        try {
+            const envelope = await run(['q', '--session', session, '--format', 'json'], service);
+            expect(envelope.data.providerResults[0].provider).toBe('searxng');
+            expect(loadSessionResults(session)[0].origins).toMatchObject([{ tool: 'digdig', engine: 'ollama' }]);
+        } finally {
+            rmSync(session, { recursive: true, force: true });
+        }
+    });
+
+    it.each([
+        ['allowedEngines', null, ['--engines-list']],
+        ['allowedEngines', 'google', ['q']],
+        ['defaultEngine', ['google'], ['q']],
+    ] as const)('reports invalid %s as a JSON configuration error', async (field, value, args) => {
+        Object.assign(config, { [field]: value });
+        const service = { search: vi.fn(), getEngines: vi.fn().mockResolvedValue(['google']) };
+        const envelope = await run([...args], service);
+
+        expect(envelope.error).toMatchObject({ code: 'INVALID_CONFIG', details: { field } });
+        expect(service.search).not.toHaveBeenCalled();
+        expect(service.getEngines).not.toHaveBeenCalled();
     });
 });
