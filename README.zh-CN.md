@@ -7,21 +7,29 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/digdig">
-    <img src="https://img.shields.io/npm/v/digdig?style=flat-square&color=cb3837" alt="npm version">
+    <img src="https://img.shields.io/npm/v/digdig?style=for-the-badge&amp;logo=npm" alt="npm 版本">
   </a>
   <a href="https://www.npmjs.com/package/digdig">
-    <img src="https://img.shields.io/npm/dm/digdig?style=flat-square&color=cb3837" alt="npm downloads">
+    <img src="https://img.shields.io/npm/dm/digdig?style=for-the-badge&amp;logo=npm" alt="npm 下载量">
   </a>
   <a href="https://github.com/hkwuks/digdig/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/hkwuks/digdig?style=flat-square&color=green" alt="license">
+    <img src="https://img.shields.io/github/license/hkwuks/digdig?style=for-the-badge&amp;color=green" alt="许可证">
   </a>
-  <a href="https://github.com/hkwuks/digdig/actions/workflows/ci.yml?query=branch%3Amain">
-    <img src="https://img.shields.io/github/actions/workflow/status/hkwuks/digdig/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="main 分支的 CI 状态">
+</p>
+
+<p align="center">
+  <a href="https://nodejs.org/">
+    <img src="https://img.shields.io/badge/Node.js-24.15.0%2B-339933?style=for-the-badge&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 24.15.0 或更高版本">
   </a>
-  <a href="https://github.com/hkwuks/digdig/releases/latest">
-    <img src="https://img.shields.io/github/v/release/hkwuks/digdig?style=flat-square&amp;label=release" alt="GitHub 最新正式发布">
+  <a href="https://www.typescriptlang.org/tsconfig/#strict">
+    <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=for-the-badge&amp;logo=typescript&amp;logoColor=white" alt="TypeScript 严格模式">
   </a>
-  <img src="https://img.shields.io/badge/node-%3E%3D24.15.0-brightgreen?style=flat-square" alt="node version">
+  <a href="https://docs.searxng.org/">
+    <img src="https://img.shields.io/badge/search-SearXNG-2c5373?style=for-the-badge" alt="SearXNG 搜索后端">
+  </a>
+  <a href="https://docs.parallel.ai/integrations/mcp/quickstart">
+    <img src="https://img.shields.io/badge/search-Parallel%20MCP-111111?style=for-the-badge" alt="Parallel MCP 搜索后端">
+  </a>
 </p>
 
 <p align="center">

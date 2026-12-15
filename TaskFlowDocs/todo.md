@@ -1537,7 +1537,7 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Task: `TaskFlowDocs/achieved/2026-12-13-engine-routing/`
 - Next action: None — completed and archived.
 
-## 为双语 README 添加 GitHub CI 和 Release 徽章
+## 为双语 README 添加技术栈与搜索集成徽章
 
 - ID: TF-20261215-2f5491
 - Status: done
@@ -1547,6 +1547,6 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Kind: internal
 - Added: 2026-12-15
 - Updated: 2026-12-15
-- Goal: 为双语 README 添加 GitHub CI 和 Release 徽章
+- Goal: 参考 sm 的样式，展示项目的技术栈与搜索集成
 - Task: Not promoted.
-- Next action: 已为双语 README 添加 CI 和 GitHub Release 徽章，图片和目标链接均已验证。
+- Next action: 双语 README 的大号技术栈与搜索集成徽章已核对，新增徽章和页面链接均可用。
