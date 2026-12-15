@@ -7,28 +7,28 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/digdig">
-    <img src="https://img.shields.io/npm/v/digdig?style=flat-square&amp;color=cb3837" alt="npm 版本">
+    <img src="https://img.shields.io/npm/v/digdig?style=flat-square&amp;color=cb3837" alt="npm 版本" height="24">
   </a>
   <a href="https://www.npmjs.com/package/digdig">
-    <img src="https://img.shields.io/npm/dm/digdig?style=flat-square&amp;color=cb3837" alt="npm 下载量">
+    <img src="https://img.shields.io/npm/dm/digdig?style=flat-square&amp;color=cb3837" alt="npm 下载量" height="24">
   </a>
   <a href="https://github.com/hkwuks/digdig/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/hkwuks/digdig?style=flat-square&amp;color=green" alt="许可证">
+    <img src="https://img.shields.io/github/license/hkwuks/digdig?style=flat-square&amp;color=green" alt="许可证" height="24">
   </a>
 </p>
 
 <p align="center">
   <a href="https://nodejs.org/">
-    <img src="https://img.shields.io/badge/Node.js-24.15.0%2B-cb3837?style=flat-square" alt="Node.js 24.15.0 或更高版本">
+    <img src="https://img.shields.io/badge/Node.js-24.15.0%2B-cb3837?style=flat-square" alt="Node.js 24.15.0 或更高版本" height="24">
   </a>
   <a href="https://www.typescriptlang.org/tsconfig/#strict">
-    <img src="https://img.shields.io/badge/TypeScript-strict-cb3837?style=flat-square" alt="TypeScript 严格模式">
+    <img src="https://img.shields.io/badge/TypeScript-strict-cb3837?style=flat-square" alt="TypeScript 严格模式" height="24">
   </a>
   <a href="https://docs.searxng.org/">
-    <img src="https://img.shields.io/badge/search-SearXNG-cb3837?style=flat-square" alt="SearXNG 搜索后端">
+    <img src="https://img.shields.io/badge/search-SearXNG-cb3837?style=flat-square" alt="SearXNG 搜索后端" height="24">
   </a>
   <a href="https://docs.parallel.ai/integrations/mcp/quickstart">
-    <img src="https://img.shields.io/badge/search-Parallel%20MCP-cb3837?style=flat-square" alt="Parallel MCP 搜索后端">
+    <img src="https://img.shields.io/badge/search-Parallel%20MCP-cb3837?style=flat-square" alt="Parallel MCP 搜索后端" height="24">
   </a>
 </p>
 

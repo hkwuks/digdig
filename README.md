@@ -7,28 +7,28 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/digdig">
-    <img src="https://img.shields.io/npm/v/digdig?style=flat-square&amp;color=cb3837" alt="npm version">
+    <img src="https://img.shields.io/npm/v/digdig?style=flat-square&amp;color=cb3837" alt="npm version" height="24">
   </a>
   <a href="https://www.npmjs.com/package/digdig">
-    <img src="https://img.shields.io/npm/dm/digdig?style=flat-square&amp;color=cb3837" alt="npm downloads">
+    <img src="https://img.shields.io/npm/dm/digdig?style=flat-square&amp;color=cb3837" alt="npm downloads" height="24">
   </a>
   <a href="https://github.com/hkwuks/digdig/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/hkwuks/digdig?style=flat-square&amp;color=green" alt="license">
+    <img src="https://img.shields.io/github/license/hkwuks/digdig?style=flat-square&amp;color=green" alt="license" height="24">
   </a>
 </p>
 
 <p align="center">
   <a href="https://nodejs.org/">
-    <img src="https://img.shields.io/badge/Node.js-24.15.0%2B-cb3837?style=flat-square" alt="Node.js 24.15.0 or newer">
+    <img src="https://img.shields.io/badge/Node.js-24.15.0%2B-cb3837?style=flat-square" alt="Node.js 24.15.0 or newer" height="24">
   </a>
   <a href="https://www.typescriptlang.org/tsconfig/#strict">
-    <img src="https://img.shields.io/badge/TypeScript-strict-cb3837?style=flat-square" alt="TypeScript strict mode">
+    <img src="https://img.shields.io/badge/TypeScript-strict-cb3837?style=flat-square" alt="TypeScript strict mode" height="24">
   </a>
   <a href="https://docs.searxng.org/">
-    <img src="https://img.shields.io/badge/search-SearXNG-cb3837?style=flat-square" alt="SearXNG search backend">
+    <img src="https://img.shields.io/badge/search-SearXNG-cb3837?style=flat-square" alt="SearXNG search backend" height="24">
   </a>
   <a href="https://docs.parallel.ai/integrations/mcp/quickstart">
-    <img src="https://img.shields.io/badge/search-Parallel%20MCP-cb3837?style=flat-square" alt="Parallel MCP search backend">
+    <img src="https://img.shields.io/badge/search-Parallel%20MCP-cb3837?style=flat-square" alt="Parallel MCP search backend" height="24">
   </a>
 </p>
 
