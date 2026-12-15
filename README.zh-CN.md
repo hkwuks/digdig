@@ -15,6 +15,12 @@
   <a href="https://github.com/hkwuks/digdig/blob/main/LICENSE">
     <img src="https://img.shields.io/github/license/hkwuks/digdig?style=flat-square&color=green" alt="license">
   </a>
+  <a href="https://github.com/hkwuks/digdig/actions/workflows/ci.yml?query=branch%3Amain">
+    <img src="https://img.shields.io/github/actions/workflow/status/hkwuks/digdig/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="main 分支的 CI 状态">
+  </a>
+  <a href="https://github.com/hkwuks/digdig/releases/latest">
+    <img src="https://img.shields.io/github/v/release/hkwuks/digdig?style=flat-square&amp;label=release" alt="GitHub 最新正式发布">
+  </a>
   <img src="https://img.shields.io/badge/node-%3E%3D24.15.0-brightgreen?style=flat-square" alt="node version">
 </p>
 

@@ -1536,3 +1536,17 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 统一 dg 直连引擎发现、搜索路由和错误回执
 - Task: `TaskFlowDocs/achieved/2026-12-13-engine-routing/`
 - Next action: None — completed and archived.
+
+## 为双语 README 添加 GitHub CI 和 Release 徽章
+
+- ID: TF-20261215-2f5491
+- Status: done
+- Priority: normal
+- Owner: Unknown
+- Source: 用户请求保留 npm 徽章并添加其他徽章
+- Kind: internal
+- Added: 2026-12-15
+- Updated: 2026-12-15
+- Goal: 为双语 README 添加 GitHub CI 和 Release 徽章
+- Task: Not promoted.
+- Next action: 已为双语 README 添加 CI 和 GitHub Release 徽章，图片和目标链接均已验证。
