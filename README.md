@@ -7,28 +7,28 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/digdig">
-    <img src="https://img.shields.io/npm/v/digdig?style=for-the-badge&amp;logo=npm" alt="npm version">
+    <img src="https://img.shields.io/npm/v/digdig?style=flat-square&amp;logo=npm" alt="npm version">
   </a>
   <a href="https://www.npmjs.com/package/digdig">
-    <img src="https://img.shields.io/npm/dm/digdig?style=for-the-badge&amp;logo=npm" alt="npm downloads">
+    <img src="https://img.shields.io/npm/dm/digdig?style=flat-square&amp;logo=npm" alt="npm downloads">
   </a>
   <a href="https://github.com/hkwuks/digdig/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/hkwuks/digdig?style=for-the-badge&amp;color=green" alt="license">
+    <img src="https://img.shields.io/github/license/hkwuks/digdig?style=flat-square&amp;color=green" alt="license">
   </a>
 </p>
 
 <p align="center">
   <a href="https://nodejs.org/">
-    <img src="https://img.shields.io/badge/Node.js-24.15.0%2B-339933?style=for-the-badge&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 24.15.0 or newer">
+    <img src="https://img.shields.io/badge/Node.js-24.15.0%2B-339933?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 24.15.0 or newer">
   </a>
   <a href="https://www.typescriptlang.org/tsconfig/#strict">
-    <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=for-the-badge&amp;logo=typescript&amp;logoColor=white" alt="TypeScript strict mode">
+    <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="TypeScript strict mode">
   </a>
   <a href="https://docs.searxng.org/">
-    <img src="https://img.shields.io/badge/search-SearXNG-2c5373?style=for-the-badge" alt="SearXNG search backend">
+    <img src="https://img.shields.io/badge/search-SearXNG-2c5373?style=flat-square" alt="SearXNG search backend">
   </a>
   <a href="https://docs.parallel.ai/integrations/mcp/quickstart">
-    <img src="https://img.shields.io/badge/search-Parallel%20MCP-111111?style=for-the-badge" alt="Parallel MCP search backend">
+    <img src="https://img.shields.io/badge/search-Parallel%20MCP-111111?style=flat-square" alt="Parallel MCP search backend">
   </a>
 </p>
 
