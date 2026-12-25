@@ -1,6 +1,6 @@
 ---
 name: digdig
-description: "Search the web for current facts, documentation, comparisons, and research. For interactive research, start with the digdig CLI when permitted. Use host search tools when needed for unavailable sources, failures, or independent confirmation. Use one dg session across tools for multi-round research."
+description: "Search the web for current facts, documentation, comparisons, and research. For interactive research, load this skill and follow its route selection. Prefer dg when an appropriate configured provider is available; use host search and import results when needed. Use one dg session across tools for multi-round research."
 ---
 
 # digdig Web Search
@@ -9,18 +9,18 @@ description: "Search the web for current facts, documentation, comparisons, and 
 
 | Situation | Action |
 |---|---|
-| Interactive research | Start with a direct dg search when allowed; select an appropriate engine with `-e` when needed. Use host tools for unavailable sources, failures, or independent confirmation. |
+| Interactive research | Load this skill first. Prefer an appropriate, configured and available dg provider to reduce context use; select it with `-e` when needed. Use host search and import results when appropriate. |
 | Script, benchmark, explicit dg invocation, or dg multi-query/provider fusion | Run dg directly. Use `-e` to select providers or SearXNG engines and `--queries` for multiple queries. |
 | User specifies a provider, engine, or private instance | Use a route that reaches that source and respects the user's tool restrictions. If none is available, report the limitation. |
 
-Respect the user's chosen provider and higher-priority host instructions. `dg --engines-list` discovers SearXNG engines and configured direct providers; configured does not mean verified. If a sandbox may block network or local services, follow the host's approval mechanism to retry in the real environment when permitted. Do not bypass denied approval. If the backend remains unavailable or approval is denied, report the limitation and use another permitted tool where appropriate; do not silently substitute a user-specified provider. On Windows PowerShell, if execution policy blocks `dg.ps1`, call `dg.cmd` instead; do not change the execution policy.
+Respect the user's chosen provider and higher-priority host instructions. `dg --engines-list` discovers SearXNG engines and configured direct providers; configured does not mean verified. Check actual search outcomes when availability is unknown; do not assume a configured provider works. Prefer dg when the provider is suitable and available, but use host search for unavailable sources, failures, or independent confirmation and import its results into the same research session. If a sandbox may block network or local services, follow the host's approval mechanism to retry in the real environment when permitted. Do not bypass denied approval. If the backend remains unavailable or approval is denied, report the limitation and use another permitted tool where appropriate; do not silently substitute a user-specified provider. On Windows PowerShell, if execution policy blocks `dg.ps1`, call `dg.cmd` instead; do not change the execution policy.
 
 For a single fact (L1), use the result directly. For multi-round research (L2/L3), pick one session name from the start. Import host results into it with their actual tool and query. A successful native search with `--session` already stores its results.
 
 ## Quick Reference
 
 ```bash
-# Search with dg first when permitted
+# Search with dg when its configured provider is suitable and available
 dg <query>                # Search (markdown output)
 dg --format json <query>  # Search (JSON output)
 dg --queries "q1,q2,q3"   # Multi-query with RRF fusion and dedup
