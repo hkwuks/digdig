@@ -1550,3 +1550,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 参考 sm 的样式，展示项目的技术栈与搜索集成
 - Task: Not promoted.
 - Next action: 双语 README 的大号技术栈与搜索集成徽章已核对，新增徽章和页面链接均可用。
+
+## 修复 digdig skill 搜索优先级及沙箱网络调用指引
+
+- ID: TF-20261225-1cd2f5
+- Status: done
+- Goal: 修复 digdig skill 搜索优先级及沙箱网络调用指引
+- Task: `TaskFlowDocs/achieved/2026-12-25-digdig-search-guidance/`
+- Next action: None — completed and archived.
