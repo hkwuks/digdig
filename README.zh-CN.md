@@ -979,9 +979,9 @@ dg --categories-list
 
 对于使用 API key 的服务，`dg init` 将密钥保存在配置文件的 `ollamaApiKey`、`deepseekApiKey`、`exaApiKey`、`tavilyApiKey`、`firecrawlApiKey`、`jinaApiKey` 字段。向导隐藏输入，回车跳过或保留已有值。此前使用环境变量的用户，升级时请将所需设置填入该文件。
 
-交互研究时，Agent 优先调用宿主里适合当前查询的 MCP 或内置搜索工具。脚本、基准测试、需要 dg 做多查询或多服务融合、用户明确要求通过 dg 搜索，或指定来源只能通过 dg 访问时，走 CLI 直连。所有搜索工具都按这条规则选择，包括仅在宿主中可用的工具。用户指定了来源或私有实例时，所选工具必须能访问该来源。
+交互研究时，在允许的情况下优先通过 dg 搜索；尊重用户指定的服务、私有实例和宿主的更高优先级指令。来源不可用、搜索失败或需要独立交叉验证时，可使用其他允许的工具；不要悄悄替换用户指定的服务。如果沙箱可能阻止网络或本地服务访问，按宿主的审批机制获准后在真实环境重试；审批被拒或重试仍失败时，说明限制并使用允许的替代工具。Windows PowerShell 的执行策略阻止 `dg.ps1` 时，可以使用 `dg.cmd`，无需修改执行策略。
 
-查单个事实可以直接使用宿主结果。多轮研究从第一次搜索起就复用同一个会话名，把宿主返回的记录通过 stdin 交给 `dg results-add <session> --kind search --tool <tool> --query "<原查询>" --data-stdin`。只有核对过来源和完整性的网页正文才用 `--kind extracted` 并记录抽取工具。导入失败时，检查会话，用原响应补写缺失记录。宿主支持在代码里直接处理工具响应时，可以只把导入数量返回给模型。详见[宿主结果导入说明](skills/digdig/references/importing-agent-results.md)。
+查单个事实可以直接使用搜索结果。多轮研究从第一次搜索起复用同一个会话名，直接搜索时向 dg 传入会话；如需宿主搜索，把返回的记录通过 stdin 交给 `dg results-add <session> --kind search --tool <tool> --query "<原查询>" --data-stdin`。只有核对过来源和完整性的网页正文才用 `--kind extracted` 并记录抽取工具。导入失败时，检查会话，用原响应补写缺失记录。详见[宿主结果导入说明](skills/digdig/references/importing-agent-results.md)。
 
 dg 也可复用已认证的 Tavily 或官方 Firecrawl CLI。Tavily CLI 支持限额内的免密模式。请不要把密钥提交到仓库。
 

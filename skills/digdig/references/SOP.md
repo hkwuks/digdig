@@ -1,6 +1,6 @@
 # SXNG DeepSearch SOP
 
-> For comparisons, cross-validation, and multi-round research, choose one session name before the first search. Use a suitable search tool exposed by the host and import each round into that session. For standalone CLI work, native fusion, or a source accessible only through dg, pass the same session to dg.
+> For comparisons, cross-validation, and multi-round research, choose one session name before the first search. Start with dg when permitted and pass that session to each dg search. When another permitted search tool is needed, import each result batch into the same session.
 >
 > **Before using this SOP**: Read `skills/digdig/references/pipeline.md` first; it explains the data flow (single pending pool, batch approval, graph injection order). This SOP assumes you understand that pipeline.
 
@@ -57,7 +57,7 @@ Choose tool sequences based on problem complexity:
 **Tool Sequence**:
 
 ```bash
-# Step 1: In an Agent host, use its search tool. Standalone CLI example:
+# Step 1: Search with dg when permitted:
 dg "FastAPI latest version" -l 5
 
 # Step 2 (optional): Extract official page for verification
@@ -82,11 +82,11 @@ dg extract --urls "https://pypi.org/project/fastapi/"
 **Tool Sequence**:
 
 ```bash
-# Step 1: Pipe the host's normalized search results into a named session.
-dg results-add vector-db --kind search --tool <tool> --query "vector database comparison" --data-stdin
-
-# For direct CLI search, use this alternative first step.
+# Step 1: Start the session with a dg search when permitted.
 dg --session new --owner "agent-1" --desc "Vector DB comparison" "vector database 2026 Pinecone Weaviate Qdrant comparison"
+
+# When needed, pipe a host tool's normalized results into the same session.
+dg results-add <session> --kind search --tool <tool> --query "vector database comparison" --data-stdin
 
 # Step 2: Extract, then preprocess the extracted content
 dg extract --session <session>
@@ -143,7 +143,7 @@ Before searching, create this plan in the Agent's working notes. It is not persi
 |---|---|---|---|
 | `<question>` | official / independent / counter-evidence / current source | unsearched | `<query only when a gap exists>` |
 
-Use the host search and import each result batch as in L2. For native multi-query fusion, the first CLI call can create the session:
+Start with dg when permitted; import any host search batches into the same session as in L2. The first CLI call can create the session:
 
 ```bash
 dg --session new --owner "researcher" --desc "RAG Vector DB deep research" --queries "vector database 2026 ranking,vector DB for RAG comparison"
