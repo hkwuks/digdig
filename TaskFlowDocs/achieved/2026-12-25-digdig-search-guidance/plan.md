@@ -1,5 +1,5 @@
 # Plan — digdig 搜索路由修复
-> Task version: v1
+> Task version: v2
 > Status: completed
 
 No spec required — small, self-contained task.
@@ -21,22 +21,41 @@ No spec required — small, self-contained task.
 ## Preconditions
 保留主工作区未提交的其他改动。
 
+## Version Inheritance
+
+- prd.md:5 | revised | prd.md#Goal | 优先加载 skill，按供应商可用性选择路径。
+- prd.md:14 | revised | prd.md#Requirements | 细化选择顺序。
+- prd.md:15 | revised | prd.md#Requirements | 保留用户选择与更高优先级约束。
+- prd.md:16 | retained | prd.md#Requirements
+- prd.md:17 | retained | prd.md#Requirements
+- prd.md:18 | retained | prd.md#Requirements
+- prd.md:20 | revised | prd.md#Acceptance Criteria | 纳入 skill 优先和宿主结果导入。
+- prd.md:21 | revised | prd.md#Acceptance Criteria | 更新搜索顺序并保留故障提示。
+- prd.md:22 | retained | prd.md#Acceptance Criteria
+- prd.md:28 | retained | prd.md#In Scope
+- prd.md:31 | retained | prd.md#Out of Scope
+- prd.md:34 | retained | prd.md#Risks / Deferred Items
+- plan.md:38 | revised | plan.md#Step 1 — 修改并验证 | 按 v2 重做文档修正与验证。
+- plan.md:43 | revised | plan.md#Step 1 — 修改并验证 | 对齐新策略。
+- plan.md:44 | revised | plan.md#Step 1 — 修改并验证 | 重新验证。
+- plan.md:45 | retained | plan.md#Step 1 — 修改并验证
+
 ## Plan Review
 - Verdict: sound
-- Coverage: 覆盖触发、搜索路由、隔离环境、PowerShell 和双语文档。
+- Coverage: 覆盖 skill 优先、已配置且有效的供应商优先、结果导入、隔离环境和双语文档。
 - Verifiability: 检索旧规则，运行针对性验证并记录真实环境搜索结果。
 - Layer ownership: 文档层解决 Agent 引导，不改 CLI 或用户配置。
 
 ## Approval
 - Status: approved
 - Approved by: user
-- Approved at: 2026-12-25 11:39 +0800
-- Approved version: v1
+- Approved at: 2026-12-25 12:16 +0800
+- Approved version: v2
 - Approved scope: PRD / Plan
 
 ## Steps
 ### Step 1 — 修改并验证
-- Goal: 统一搜索路由与沙箱故障指引。
+- Goal: 纠正 skill 与供应商优先级，统一搜索路由与沙箱故障指引。
 - Dependencies: 已验证真实环境调用。
 - Files: skill、SOP、两份 README。
 - Implementation checklist:
@@ -51,10 +70,11 @@ No spec required — small, self-contained task.
 修改完成后检查文档一致性。
 
 ## Verification / Review
-命令表测试 12 项通过；git diff --check 通过；旧宿主优先语句未检出。真实环境 Parallel 和 SearXNG 各返回一条结果；SearXNG 在沙箱内搜索也成功。
+v2 命令表测试 12 项通过，git diff --check 通过；核对 skill、SOP 和双语 README 的路由说明。
 
 ## Change Log
 - 2026-12-25 reopen — retrieved achieved task `2026-12-25-digdig-search-guidance` for new work; re-approval required before core changes
+- v2: 根据用户纠正，先加载 skill，已配置且有效的供应商优先 dg，保留宿主结果导入。
 - v1: 建立任务。
 
 ## Follow-ups
