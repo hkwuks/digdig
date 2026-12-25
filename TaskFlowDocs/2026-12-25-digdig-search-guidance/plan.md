@@ -54,6 +54,7 @@ No spec required — small, self-contained task.
 命令表测试 12 项通过；git diff --check 通过；旧宿主优先语句未检出。真实环境 Parallel 和 SearXNG 各返回一条结果；SearXNG 在沙箱内搜索也成功。
 
 ## Change Log
+- 2026-12-25 reopen — retrieved achieved task `2026-12-25-digdig-search-guidance` for new work; re-approval required before core changes
 - v1: 建立任务。
 
 ## Follow-ups
