@@ -1,6 +1,6 @@
 ---
 name: digdig
-description: "Search the web for current facts, documentation, comparisons, and research. In interactive research, use a suitable search tool available in the Agent host. Use the digdig CLI directly for scripts, native result fusion, explicit dg searches, or providers accessible only through dg. Use one dg session across tools for multi-round research."
+description: "Search the web for current facts, documentation, comparisons, and research. For interactive research, load this skill and follow its route selection. Prefer dg when an appropriate configured provider is available; use host search and import results when needed. Use one dg session across tools for multi-round research."
 ---
 
 # digdig Web Search
@@ -9,25 +9,24 @@ description: "Search the web for current facts, documentation, comparisons, and 
 
 | Situation | Action |
 |---|---|
-| Interactive research | Call a suitable search tool exposed by the Agent host, including MCP and built-in search. If the requested source is available only through dg, use its configured CLI route. |
+| Interactive research | Load this skill first. Prefer an appropriate, configured and available dg provider to reduce context use; select it with `-e` when needed. Use host search and import results when appropriate. |
 | Script, benchmark, explicit dg invocation, or dg multi-query/provider fusion | Run dg directly. Use `-e` to select providers or SearXNG engines and `--queries` for multiple queries. |
 | User specifies a provider, engine, or private instance | Use a route that reaches that source and respects the user's tool restrictions. If none is available, report the limitation. |
 
-This rule applies to SearXNG engines, dg direct providers, and host-only search tools. Inspect the host's available tools for the interactive route. `dg --engines-list` describes the CLI route.
+Respect the user's chosen provider and higher-priority host instructions. `dg --engines-list` discovers SearXNG engines and configured direct providers; configured does not mean verified. Check actual search outcomes when availability is unknown; do not assume a configured provider works. Prefer dg when the provider is suitable and available, but use host search for unavailable sources, failures, or independent confirmation and import its results into the same research session. If a sandbox may block network or local services, follow the host's approval mechanism to retry in the real environment when permitted. Do not bypass denied approval. If the backend remains unavailable or approval is denied, report the limitation and use another permitted tool where appropriate; do not silently substitute a user-specified provider. On Windows PowerShell, if execution policy blocks `dg.ps1`, call `dg.cmd` instead; do not change the execution policy.
 
 For a single fact (L1), use the result directly. For multi-round research (L2/L3), pick one session name from the start. Import host results into it with their actual tool and query. A successful native search with `--session` already stores its results.
 
 ## Quick Reference
 
 ```bash
-# Interactive research: pipe the host's normalized JSON array into this command.
-# The first import creates the named session.
-dg results-add my-research --kind search --tool <tool> --query "source query" --data-stdin
-
-# Direct CLI search
+# Search with dg when its configured provider is suitable and available
 dg <query>                # Search (markdown output)
 dg --format json <query>  # Search (JSON output)
 dg --queries "q1,q2,q3"   # Multi-query with RRF fusion and dedup
+
+# When a host tool is needed, import its normalized JSON array into the same session.
+dg results-add my-research --kind search --tool <tool> --query "source query" --data-stdin
 
 # Direct CLI search with a session
 dg --session new --owner "agent-1" --desc "topic" "query"
