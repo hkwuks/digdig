@@ -73,6 +73,7 @@ No spec required — small, self-contained task.
 v2 命令表测试 12 项通过，git diff --check 通过；核对 skill、SOP 和双语 README 的路由说明。
 
 ## Change Log
+- 2026-12-28 reopen — retrieved achieved task `2026-12-25-digdig-search-guidance` for new work; re-approval required before core changes
 - 2026-12-25 reopen — retrieved achieved task `2026-12-25-digdig-search-guidance` for new work; re-approval required before core changes
 - v2: 根据用户纠正，先加载 skill，已配置且有效的供应商优先 dg，保留宿主结果导入。
 - v1: 建立任务。
