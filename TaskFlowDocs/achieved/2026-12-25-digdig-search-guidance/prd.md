@@ -1,5 +1,5 @@
 # 修复 digdig 搜索路由
-> Task version: v2
+> Task version: v3
 > Status: completed
 
 ## Goal
@@ -17,9 +17,13 @@
 - Windows PowerShell 执行策略阻止 dg.ps1 时使用 dg.cmd，不修改执行策略。
 - 中英文 README 和 SOP 保持一致；外部结果导入同一会话。
 
+- 存在沙箱限制迹象时，通过宿主审批机制申请联网或重试；不能把所有 NETWORK_ERROR 均归因于沙箱，也不能绕过拒绝。
+
 ## Acceptance Criteria
 - 描述 skill 优先而非无条件 CLI 优先；有效供应商优先 dg；宿主搜索和结果导入保留；说明后端不可用、审批拒绝和 Windows 调用。
 - 检查相关文档和既有命令表测试；不修改安装在 Agent 配置目录内的 skill。
+
+- Skill 应区分沙箱限制、其他网络故障和审批拒绝，不要求所有搜索无条件在沙箱外执行。
 
 ## External Facts
 - Depends on external facts: no
