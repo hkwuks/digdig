@@ -1,6 +1,6 @@
 # Plan — digdig 搜索路由修复
 > Task version: v3
-> Status: in_progress
+> Status: checking
 
 No spec required — small, self-contained task.
 

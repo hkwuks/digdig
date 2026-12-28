@@ -1,6 +1,6 @@
 # 修复 digdig 搜索路由
 > Task version: v3
-> Status: in_progress
+> Status: checking
 
 ## Goal
 让 Agent 优先加载 digdig skill，由 skill 选择可用的 dg 供应商或宿主搜索并导入结果。
