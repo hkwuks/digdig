@@ -1,6 +1,6 @@
 # Plan — digdig 搜索路由修复
 > Task version: v3
-> Status: checking
+> Status: completed
 
 No spec required — small, self-contained task.
 
@@ -92,6 +92,8 @@ No spec required — small, self-contained task.
 v2 命令表测试 12 项通过，git diff --check 通过；核对 skill、SOP 和双语 README 的路由说明。
 
 - v3: `quick_validate.py skills/digdig`（torch 环境的 PyYAML）通过；条件重试、误判、拒绝审批、用户指定供应商和正常路由的语义核查均通过；`git diff --check` 通过。默认 Python 缺少 PyYAML，未安装依赖。
+
+- 2026-12-28 release preparation: build and type check passed; full Vitest with 2 workers: 87 files / 985 tests passed. Initial default-concurrency run: 3 timeouts / 982 passed; targeted rerun: 3 files / 60 passed. Skill Creator validator and git diff --check passed.
 
 ## Change Log
 - v3: Clarify conditional network-permission retry and preserve existing routing.
