@@ -1554,7 +1554,7 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 ## 修复 digdig skill 搜索优先级及沙箱网络调用指引
 
 - ID: TF-20261225-1cd2f5
-- Status: promoted
+- Status: in_progress
 - Goal: 修复 digdig skill 搜索优先级及沙箱网络调用指引
 - Task: `TaskFlowDocs/2026-12-25-digdig-search-guidance/`
 - Next action: Re-approve the new Task version before core changes.
