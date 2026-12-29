@@ -11,6 +11,7 @@
   "tavilyApiKey": "",
   "firecrawlApiKey": "",
   "jinaApiKey": "",
+  "keenableApiKey": "",
   "feedbackLogging": false,
   "suppressDeprecationWarnings": false,
   "redundancyThreshold": 0.7,

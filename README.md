@@ -927,7 +927,7 @@ dg first checks for an installed Obscura on `PATH`, at `~/.local/bin/obscura`, o
 
 | Option | Description |
 |--------|-------------|
-| `-e, --engines <list>` | Comma-separated engine names. `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl`, `jina`, and `parallel` select dg direct providers. Other engine names go to SearXNG |
+| `-e, --engines <list>` | Comma-separated engine names. `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl`, `jina`, `parallel`, and `keenable` select dg direct providers. Other engine names go to SearXNG |
 | `-c, --categories <list>` | Comma-separated list of categories (e.g., `it,science`) |
 | `-l, --limit <n>` | Maximum number of results (default: 10) |
 | `-p, --page <n>` | Requested page (starting page for SearXNG) |
@@ -991,9 +991,9 @@ Run `dg init` for everyday use to save your settings in `~/digdig/digdig.config.
 | `feedbackLogging` | Enable local feedback logging | `false` |
 | `suppressDeprecationWarnings` | Silence rename notices | `false` |
 
-For providers that use API keys, `dg init` saves them in the `ollamaApiKey`, `deepseekApiKey`, `exaApiKey`, `tavilyApiKey`, `firecrawlApiKey`, and `jinaApiKey` fields. The wizard hides key input. Press Enter to skip a service or keep its saved key. When upgrading from environment-based configuration, enter the settings you use in this file.
+For providers that use API keys, `dg init` saves them in the `ollamaApiKey`, `deepseekApiKey`, `exaApiKey`, `tavilyApiKey`, `firecrawlApiKey`, `jinaApiKey`, and `keenableApiKey` fields. The wizard hides key input. Press Enter to skip a service or keep its saved key. When upgrading from environment-based configuration, enter the settings you use in this file.
 
-`dg --engines-list` reports engine names from the SearXNG server in `sources.server` and configured dg direct providers in `sources.local`. The seven direct names shown under `-e` are reserved by dg. A matching name in the SearXNG response is omitted from `sources.server`. Discovery can query the SearXNG `/config` endpoint. An `unverified` direct provider still needs a real search to establish access.
+`dg --engines-list` reports engine names from the SearXNG server in `sources.server` and configured dg direct providers in `sources.local`. The eight direct names shown under `-e` are reserved by dg. A matching name in the SearXNG response is omitted from `sources.server`. Discovery can query the SearXNG `/config` endpoint. An `unverified` direct provider still needs a real search to establish access.
 
 Mixed searches return results from the routes that succeed and report the outcome of each route in `providerResults`. A route with missing configuration appears there as an error while the other selected routes continue. `received` counts the provider response and `returned` counts results included after filtering, fusion and limits. A successful session call has already saved the returned results. Agents can supplement those results when a route returns zero results, fails, skips an unsupported filter, or leaves an evidence gap. A session error can include `partialResults` and `sessionWrite: unconfirmed` so the caller can inspect and import before repeating a paid search.
 
@@ -1009,7 +1009,7 @@ When you request a time range, language, category or page, `filterScope.requeste
 | Firecrawl API or CLI | Time and any combination of general, news and images |
 | Jina | Language preference, page and one of general, news or images |
 | Parallel MCP | Domain filters in the query (`site:` and `-site:`) |
-| Ollama, DeepSeek | Query and result limit only |
+| Ollama, DeepSeek, Keenable | Query and result limit only |
 
 Jina search sends the requested limit in a single request, up to 20 results. Firecrawl image results keep the source page in `url` and the image in `imageUrl`. The same image on different pages retains both sources; repeated copies of the same page and image count once.
 
@@ -1032,6 +1032,16 @@ dg -e parallel --limit 5 "PostgreSQL backup site:postgresql.org"
 ```
 
 dg returns up to 10 Parallel results per query. Use bare domains in `site:` and `-site:` to include or exclude a domain and its subdomains. dg skips `--time`, `--lang`, `--categories`, and `--page` for this engine and records those requested filters under `notForwarded` in JSON output.
+
+#### Keenable search
+
+To search with Keenable, run `dg init` or set `keenableApiKey` in `digdig.config.json`, then select Keenable explicitly:
+
+```sh
+dg -e keenable --limit 5 "PostgreSQL backup"
+```
+
+dg sends the query and result limit to Keenable and returns up to 50 results with titles, URLs and snippets. SearXNG remains the default, and Keenable is not used as an automatic fallback.
 
 ### Config File
 
@@ -1056,6 +1066,7 @@ Create `digdig.config.json`:
   "tavilyApiKey": "",
   "firecrawlApiKey": "",
   "jinaApiKey": "",
+  "keenableApiKey": "",
   "feedbackLogging": false,
   "suppressDeprecationWarnings": false,
   "redundancyThreshold": 0.7,

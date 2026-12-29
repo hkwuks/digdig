@@ -58,7 +58,7 @@ export type SearchErrorCode = typeof SEARCH_ERROR_CODES[number];
  * feedback log can allowlist providers at runtime from the same list. Adding a
  * provider now updates the log's vocabulary by construction.
  */
-export const SEARCH_PROVIDERS = ['searxng', 'deepseek', 'ollama', 'exa', 'tavily', 'firecrawl', 'jina', 'parallel'] as const;
+export const SEARCH_PROVIDERS = ['searxng', 'deepseek', 'ollama', 'exa', 'tavily', 'firecrawl', 'jina', 'parallel', 'keenable'] as const;
 
 export type SearchProvider = typeof SEARCH_PROVIDERS[number];
 
@@ -66,7 +66,7 @@ export const PROVIDER_LABEL: Record<SearchProvider, string> = {
     searxng: 'SearXNG',
     deepseek: 'DeepSeek',
     ollama: 'Ollama',
-    exa: 'Exa', tavily: 'Tavily', firecrawl: 'Firecrawl', jina: 'Jina', parallel: 'Parallel MCP',
+    exa: 'Exa', tavily: 'Tavily', firecrawl: 'Firecrawl', jina: 'Jina', parallel: 'Parallel MCP', keenable: 'Keenable',
 };
 
 export class SearchError extends Error {

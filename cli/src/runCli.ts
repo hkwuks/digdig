@@ -392,6 +392,7 @@ const PROVIDER_IMPLS: Record<ExternalProvider, {
     tavily: { maxResults: searchLimits.tavily, search: (query, limit, params) => externalSearch('tavily', config.tavilyApiKey, query, limit, params) },
     firecrawl: { maxResults: searchLimits.firecrawl, search: (query, limit, params) => externalSearch('firecrawl', config.firecrawlApiKey, query, limit, params) },
     jina: { maxResults: searchLimits.jina, search: (query, limit, params) => externalSearch('jina', config.jinaApiKey, query, limit, params) },
+    keenable: { maxResults: searchLimits.keenable, search: (query, limit, params) => externalSearch('keenable', config.keenableApiKey, query, limit, params) },
     parallel: { maxResults: PARALLEL_MAX_RESULTS, search: (query, limit) => parallelSearch(query, limit, pkg.version, config) },
 };
 
