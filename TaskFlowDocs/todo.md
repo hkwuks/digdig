@@ -1558,3 +1558,11 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 修复 digdig skill 搜索优先级及沙箱网络调用指引
 - Task: `TaskFlowDocs/achieved/2026-12-25-digdig-search-guidance/`
 - Next action: None — completed and archived.
+
+## 修复 PR 107 的 Keenable 初始化测试超时和搜索结果发布日期丢
+
+- ID: TF-20261229-ad9e65
+- Status: done
+- Goal: 修复 PR 107 的 Keenable 初始化测试超时和搜索结果发布日期丢失
+- Task: `TaskFlowDocs/achieved/2026-12-29-pr-107/`
+- Next action: None — completed and archived.
