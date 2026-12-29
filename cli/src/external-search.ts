@@ -56,6 +56,7 @@ export async function externalSearch(provider: Provider, apiKey: string, query: 
         results = raw.slice(0, count).filter(item => typeof item?.url === 'string' && item.url).map((item, index) => ({
             title: typeof item.title === 'string' ? item.title : '', url: item.url,
             content: searchContent(provider, item),
+            ...(provider === 'keenable' && typeof item.published_at === 'string' ? { publishedDate: item.published_at } : {}),
             ...(provider === 'jina' && typeof item.content === 'string' && item.content.trim() ? { contentType: 'extracted' as const, contentCompleteness: 'unverified' as const, extractor: 'jina', extractedAt: retrievedAt } : {}),
             engine: provider, category: category === 'web' ? 'general' : category, retrievedAt, rank: index + 1,
         }));

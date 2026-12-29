@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { join, resolve } from 'node:path';
 
 const cli = resolve('dist/index.js');
-const providers = ['Ollama', 'DeepSeek', 'Exa', 'Tavily', 'Firecrawl', 'Jina'];
+const providers = ['Ollama', 'DeepSeek', 'Exa', 'Tavily', 'Firecrawl', 'Jina', 'Keenable'];
 function runWizard(home: string, answers: string[], existing = false, serverUrl = ''): Promise<string> {
     const prompts: [string, string][] = [
         ['SearXNG server URL', serverUrl],
@@ -89,7 +89,7 @@ it('can skip SearXNG and only saves supported settings when reconfiguring', asyn
 it('saves optional provider keys and preserves existing keys without echoing them', async () => {
     const home = await mkdtemp(join(tmpdir(), 'dg-init-keys-'));
     const configFile = join(home, 'digdig', 'digdig.config.json');
-    const keys = ['test-ollama-key', 'test-deepseek-key', 'test-exa-key', 'test-tavily-key', 'test-firecrawl-key', ''];
+    const keys = ['test-ollama-key', 'test-deepseek-key', 'test-exa-key', 'test-tavily-key', 'test-firecrawl-key', '', 'test-keenable-key'];
     try {
         const first = await runWizard(home, keys);
         expect(first).toContain('"jinaApiKey": "unset"');
@@ -99,7 +99,7 @@ it('saves optional provider keys and preserves existing keys without echoing the
             if (keys[i]) expect(first).not.toContain(keys[i]);
         }
         const replacement = 'replacement-exa-key';
-        const second = await runWizard(home, ['', '', replacement, '', '', ''], true);
+        const second = await runWizard(home, ['', '', replacement, '', '', '', ''], true);
         expect(second).toContain('Exa API key (configured, Enter to keep)');
         expect(JSON.parse(await readFile(configFile, 'utf8'))).toEqual({ ...saved, exaApiKey: replacement });
         for (const key of [...keys.filter(Boolean), replacement]) expect(second).not.toContain(key);
@@ -107,7 +107,7 @@ it('saves optional provider keys and preserves existing keys without echoing the
         const projectFile = join(home, 'digdig.config.json');
         const projectSettings = { timeout: 31000, tavilyApiKey: 'project-tavily-key' };
         await writeFile(projectFile, '\uFEFF' + JSON.stringify(projectSettings));
-        await runWizard(home, ['', '', '', '', '', 'project-jina-key'], true);
+        await runWizard(home, ['', '', '', '', '', 'project-jina-key', ''], true);
         expect(JSON.parse(await readFile(projectFile, 'utf8'))).toMatchObject({ ...projectSettings, jinaApiKey: 'project-jina-key', exaApiKey: '' });
         expect(JSON.parse(await readFile(configFile, 'utf8')).exaApiKey).toBe(replacement);
     } finally {

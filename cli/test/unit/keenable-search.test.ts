@@ -11,7 +11,7 @@ describe('keenable search provider', () => {
 
     it('posts the query with X-API-Key and maps snippet', async () => {
         const fetchMock = vi.fn().mockResolvedValue(Response.json({
-            results: [{ title: 'Title', url: 'https://example.com', snippet: 'a snippet', description: 'not used' }],
+            results: [{ title: 'Title', url: 'https://example.com', snippet: 'a snippet', description: 'not used', published_at: '2026-10-30T00:00:00Z' }, { url: 'https://example.org' }],
         }));
         vi.stubGlobal('fetch', fetchMock);
         try {
@@ -22,7 +22,8 @@ describe('keenable search provider', () => {
             expect(init.headers['X-API-Key']).toBe('test-key');
             expect(init.headers.Authorization).toBeUndefined();
             expect(JSON.parse(init.body)).toEqual({ query: 'query', max_results: 10 });
-            expect(result.results[0]).toMatchObject({ engine: 'keenable', content: 'a snippet', url: 'https://example.com', title: 'Title' });
+            expect(result.results[0]).toMatchObject({ engine: 'keenable', content: 'a snippet', url: 'https://example.com', title: 'Title', publishedDate: '2026-10-30T00:00:00Z' });
+            expect(result.results[1].publishedDate).toBeUndefined();
         } finally { vi.unstubAllGlobals(); }
     });
 
