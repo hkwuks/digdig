@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'fs';
 import { homedir } from 'os';
 import { join } from 'path';
 
-export const EXTERNAL_PROVIDERS = ['ollama', 'deepseek', 'exa', 'tavily', 'firecrawl', 'jina'] as const;
+export const EXTERNAL_PROVIDERS = ['ollama', 'deepseek', 'exa', 'tavily', 'firecrawl', 'jina', 'keenable'] as const;
 export type ExternalProvider = typeof EXTERNAL_PROVIDERS[number];
 
 /** Let installed CLIs use their own saved login without inheriting a provider key. */
@@ -42,6 +42,7 @@ export const DEFAULT_CONFIG: SearXNGConfig = {
     tavilyApiKey: '',
     firecrawlApiKey: '',
     jinaApiKey: '',
+    keenableApiKey: '',
     feedbackLogging: false,
     suppressDeprecationWarnings: false,
     redundancyThreshold: 0.7,

@@ -3,11 +3,11 @@ import type { NativeParams } from './search-filters.js';
 import { firecrawlResults } from './firecrawl-results.js';
 import type { SearchResponse, SearchResult } from './service.js';
 
-type Provider = 'exa' | 'tavily' | 'firecrawl' | 'jina';
+type Provider = 'exa' | 'tavily' | 'firecrawl' | 'jina' | 'keenable';
 const endpoints: Record<Provider, string> = {
-    exa: 'https://api.exa.ai/search', tavily: 'https://api.tavily.com/search', firecrawl: 'https://api.firecrawl.dev/v2/search', jina: 'https://s.jina.ai/',
+    exa: 'https://api.exa.ai/search', tavily: 'https://api.tavily.com/search', firecrawl: 'https://api.firecrawl.dev/v2/search', jina: 'https://s.jina.ai/', keenable: 'https://api.keenable.ai/v1/search',
 };
-export const searchLimits: Record<Provider, number> = { exa: 100, tavily: 20, firecrawl: 100, jina: 20 };
+export const searchLimits: Record<Provider, number> = { exa: 100, tavily: 20, firecrawl: 100, jina: 20, keenable: 50 };
 
 function searchContent(provider: Provider, item: Record<string, unknown>): string {
     if (provider === 'exa') {
@@ -15,7 +15,7 @@ function searchContent(provider: Provider, item: Record<string, unknown>): strin
             ? item.highlights.filter(passage => typeof passage === 'string').join('\n\n')
             : '';
     }
-    const content = item.content;
+    const content = provider === 'keenable' ? item.snippet : item.content;
     return typeof content === 'string' ? content : '';
 }
 
@@ -23,6 +23,7 @@ export async function externalSearch(provider: Provider, apiKey: string, query: 
     const count = Math.min(limit, searchLimits[provider]);
     const body = provider === 'exa' ? { query, numResults: count, type: 'auto', contents: { highlights: true } }
         : provider === 'tavily' ? { query, max_results: count, search_depth: 'basic' }
+        : provider === 'keenable' ? { query, max_results: count }
         : { query, limit: count };
     const url = new URL(endpoints[provider]);
     if (provider === 'jina') {
@@ -33,7 +34,7 @@ export async function externalSearch(provider: Provider, apiKey: string, query: 
     let response: Response;
     try {
         response = await fetch(url.toString(), {
-            method: provider === 'jina' ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(provider === 'exa' ? { 'x-api-key': apiKey } : { Authorization: `Bearer ${apiKey}` }) },
+            method: provider === 'jina' ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(provider === 'exa' ? { 'x-api-key': apiKey } : provider === 'keenable' ? { 'X-API-Key': apiKey } : { Authorization: `Bearer ${apiKey}` }) },
             ...(provider === 'jina' ? {} : { body: JSON.stringify({ ...body, ...params }) }), signal: AbortSignal.timeout(15000),
         });
     } catch {
