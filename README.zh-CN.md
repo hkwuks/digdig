@@ -913,7 +913,7 @@ dg 会优先查找 `PATH`、`~/.local/bin/obscura` 或 `/usr/local/bin/obscura` 
 
 | 选项 | 说明 |
 |------|------|
-| `-e, --engines <list>` | 用逗号分隔引擎名。`ollama`、`deepseek`、`exa`、`tavily`、`firecrawl`、`jina`、`parallel` 选择 dg 直连服务。其他引擎名交给 SearXNG |
+| `-e, --engines <list>` | 用逗号分隔引擎名。`ollama`、`deepseek`、`exa`、`tavily`、`firecrawl`、`jina`、`parallel`、`keenable` 选择 dg 直连服务。其他引擎名交给 SearXNG |
 | `-c, --categories <list>` | 逗号分隔的分类列表（如 `it,science`） |
 | `-l, --limit <n>` | 最大结果数（默认：10） |
 | `-p, --page <n>` | 请求页码（在 SearXNG 中为起始页） |
@@ -977,7 +977,7 @@ dg --categories-list
 | `feedbackLogging` | 启用本地诊断日志 | `false` |
 | `suppressDeprecationWarnings` | 关闭旧名称提示 | `false` |
 
-对于使用 API key 的服务，`dg init` 将密钥保存在配置文件的 `ollamaApiKey`、`deepseekApiKey`、`exaApiKey`、`tavilyApiKey`、`firecrawlApiKey`、`jinaApiKey` 字段。向导隐藏输入，回车跳过或保留已有值。此前使用环境变量的用户，升级时请将所需设置填入该文件。
+对于使用 API key 的服务，`dg init` 将密钥保存在配置文件的 `ollamaApiKey`、`deepseekApiKey`、`exaApiKey`、`tavilyApiKey`、`firecrawlApiKey`、`jinaApiKey`、`keenableApiKey` 字段。向导隐藏输入，回车跳过或保留已有值。此前使用环境变量的用户，升级时请将所需设置填入该文件。
 
 交互研究时，先加载 digdig skill 并按其指引选择路径；dg 中有适合当前任务且确认可用的已配置供应商时，优先通过 dg 搜索以减少上下文 token 消耗；配置存在不代表访问已验证。尊重用户指定的服务、私有实例和宿主的更高优先级指令。来源不可用、搜索失败或需要独立交叉验证时，可使用其他允许的工具；不要悄悄替换用户指定的服务。如果沙箱可能阻止网络或本地服务访问，按宿主的审批机制获准后在真实环境重试；审批被拒或重试仍失败时，说明限制并使用允许的替代工具。Windows PowerShell 的执行策略阻止 `dg.ps1` 时，可以使用 `dg.cmd`，无需修改执行策略。
 
@@ -985,7 +985,7 @@ dg --categories-list
 
 dg 也可复用已认证的 Tavily 或官方 Firecrawl CLI。Tavily CLI 支持限额内的免密模式。请不要把密钥提交到仓库。
 
-`dg --engines-list` 用 `sources.server` 列出 SearXNG 服务器的引擎，用 `sources.local` 列出已配置的 dg 直连服务。`-e` 参数表中的七个直连名称由 dg 保留，SearXNG 返回的同名项会从 `sources.server` 中省略。发现时可能访问 SearXNG 的 `/config`。`unverified` 表示直连配置已就绪，实际搜索才能确认访问是否成功。
+`dg --engines-list` 用 `sources.server` 列出 SearXNG 服务器的引擎，用 `sources.local` 列出已配置的 dg 直连服务。`-e` 参数表中的八个直连名称由 dg 保留，SearXNG 返回的同名项会从 `sources.server` 中省略。发现时可能访问 SearXNG 的 `/config`。`unverified` 表示直连配置已就绪，实际搜索才能确认访问是否成功。
 
 混合搜索保留成功后端的结果，并在 `providerResults` 中逐项报告各后端状态。缺配置的后端也列为失败，其余选中的后端继续搜索。`received` 是服务返回的数量，`returned` 是过滤、融合和限制后返回的数量。指定会话并成功写入时，结果已保存在会话中。结果为空、后端失败、筛选条件不受支持或证据有缺口时，可以再补充搜索。会话写入失败时，可用 `partialResults` 恢复结果，并按 `sessionWrite: unconfirmed` 先检查会话再决定是否重试。
 
@@ -1001,7 +1001,7 @@ SearXNG 从起始页开始读取，去重后的有效结果不足 `--limit` 时�
 | Firecrawl API 或 CLI | 时间，以及 general、news、images 的任意组合 |
 | Jina | 语言偏好、页码，以及 general、news、images 中的一项 |
 | Parallel MCP | 查询中的域名筛选（`site:` 和 `-site:`） |
-| Ollama、DeepSeek | 仅查询和结果条数 |
+| Ollama、DeepSeek、Keenable | 仅查询和结果条数 |
 
 Jina 搜索按实际请求条数发送一次请求，上限为 20 条。Firecrawl 图片结果使用 `url` 保存来源页，`imageUrl` 保存图片地址。同一张图出现在两个来源页时分别保留；同一页重复出现同图时只计一次。
 
@@ -1020,6 +1020,16 @@ dg -e parallel --limit 5 "PostgreSQL backup site:postgresql.org"
 ```
 
 dg 对每条查询最多返回 10 条 Parallel 结果。`site:` 和 `-site:` 接受不带协议和路径的域名，用于包含或排除该域名及其子域名。dg 在调用此引擎时会跳过 `--time`、`--lang`、`--categories` 和 `--page`，并在 JSON 输出的 `notForwarded` 中列出请求了但未发送的筛选条件。
+
+#### Keenable 搜索
+
+要使用 Keenable 搜索，请运行 `dg init` 或在 `digdig.config.json` 中设置 `keenableApiKey`，然后明确选择 Keenable：
+
+```sh
+dg -e keenable --limit 5 "PostgreSQL backup"
+```
+
+dg 向 Keenable 发送查询和结果条数，最多返回 50 条结果，包含标题、URL 和摘要。SearXNG 仍是默认引擎，Keenable 不会作为自动回退。
 
 ### 配置文件
 
@@ -1044,6 +1054,7 @@ dg 对每条查询最多返回 10 条 Parallel 结果。`site:` 和 `-site:` 接
   "tavilyApiKey": "",
   "firecrawlApiKey": "",
   "jinaApiKey": "",
+  "keenableApiKey": "",
   "feedbackLogging": false,
   "suppressDeprecationWarnings": false,
   "redundancyThreshold": 0.7,

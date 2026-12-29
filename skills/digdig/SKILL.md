@@ -85,9 +85,11 @@ dg --health                   # Check SearXNG server status
 
 Try `dg -e parallel "PostgreSQL backup site:postgresql.org"` with [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart). This opt-in, keyless, rate-limited Fast route sends a search objective and keywords to Parallel. It needs no key, extra tool, or SearXNG server. It uses the configured proxy without direct fallback. Bare-domain `site:` and `-site:` filters (including subdomains) and a 10-result cap are applied locally; page, language, category and time filters are reported as not forwarded.
 
+To use Keenable, the user must set `keenableApiKey` in the digdig configuration. Then run `dg -e keenable --limit 5 "PostgreSQL backup"`. This opt-in search sends the query to Keenable and returns up to 50 results with titles, URLs and snippets. Time, language, category and page filters are not forwarded.
+
 | Option | Example | Purpose |
 |--------|---------|---------|
-| `-e, --engines` | `-e google,github` | `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl`, `jina`, and `parallel` select dg direct providers. Other engine names go to SearXNG. Omit `-e` to use the SearXNG server's defaults |
+| `-e, --engines` | `-e google,github` | `ollama`, `deepseek`, `exa`, `tavily`, `firecrawl`, `jina`, `parallel`, and `keenable` select dg direct providers. Other engine names go to SearXNG. Omit `-e` to use the SearXNG server's defaults |
 | `-c, --categories` | `-c it,science` | Filter by category |
 | `-l, --limit` | `-l 20` | Max results (default: 10) |
 | `-p, --page` | `-p 2` | Pagination |
@@ -131,7 +133,7 @@ dg extract --urls "https://spa-site.com" --session <session-name> --jina
 
 - Use the results of the first call. Search again when there is a specific evidence gap, a request for independent confirmation, or a need for fresher information.
 - For a host search in a session, import discovery snippets with `results-add --kind search`. Use `--kind extracted` only for a page body whose provenance and completeness you assessed, and record its extractor. Pipe the records directly where the host supports it. See [Importing Agent results](references/importing-agent-results.md).
-- For direct dg calls, inspect `providerResults` for each route's status and the counts received and returned. In a mixed search, configured routes still run when another selected route lacks configuration. For discovery, `sources.server` comes from SearXNG `/config` and `sources.local` lists configured direct providers. The seven direct names are reserved by dg. A configured provider is `unverified` until used. Jina search marks body completeness as `unverified`.
+- For direct dg calls, inspect `providerResults` for each route's status and the counts received and returned. In a mixed search, configured routes still run when another selected route lacks configuration. For discovery, `sources.server` comes from SearXNG `/config` and `sources.local` lists configured direct providers. The eight direct names are reserved by dg. A configured provider is `unverified` until used. Jina search marks body completeness as `unverified`.
 - On import failure, keep the original records, check the session and retry the missing records. For a native session error with `sessionWrite: unconfirmed`, recover from `partialResults` the same way.
 
 ## Deep Search
