@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>A multi-backend web search CLI for agents</b><br>
-  SearXNG · Ollama · DeepSeek · Exa · Tavily · Firecrawl · Jina · Parallel MCP — privacy-respecting search from your terminal
+  SearXNG · Ollama · DeepSeek · Exa · Tavily · Firecrawl · Jina · Parallel MCP · Keenable — privacy-respecting search from your terminal
 </p>
 
 <p align="center">
@@ -49,7 +49,7 @@
 ## ✨ Features
 
 - 🔎 **Multi-Engine Search** — Search across Google, Bing, DuckDuckGo, GitHub, StackOverflow, and 30+ engines simultaneously
-- 🔌 **Pluggable Backends** — SearXNG is the default. Select Ollama web search with `-e ollama`, DeepSeek Search with `-e deepseek`, or keyless Parallel MCP with `-e parallel`. No backend is an automatic fallback for another. [Parallel MCP quick start](#-quick-start)
+- 🔌 **Pluggable Backends** — SearXNG is the default. Select Ollama web search with `-e ollama`, DeepSeek Search with `-e deepseek`, keyless Parallel MCP with `-e parallel`, or Keenable with `-e keenable`. No backend is an automatic fallback for another. [Parallel MCP quick start](#-quick-start) · [Keenable search](#keenable-search)
 - 🔄 **Dynamic Discovery** — Auto-fetches available engines and categories from your SearXNG server
 - 📄 **Multiple Formats** — Markdown (LLM-optimized) or JSON output
 - 🧠 **Deep Search** — Multi-round iterative research with session accumulation and counted coverage facts
