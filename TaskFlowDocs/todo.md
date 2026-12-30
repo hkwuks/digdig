@@ -1566,3 +1566,25 @@ Be precise about the reach, though: no subcommand was *observed* truncating — 
 - Goal: 修复 PR 107 的 Keenable 初始化测试超时和搜索结果发布日期丢失
 - Task: `TaskFlowDocs/achieved/2026-12-29-pr-107/`
 - Next action: None — completed and archived.
+
+## 更新中英文 README 的 Keenable 新搜索引擎说明
+
+- ID: TF-20261230-cb1f75
+- Status: done
+- Goal: 更新中英文 README 的 Keenable 新搜索引擎说明
+- Task: `TaskFlowDocs/achieved/2026-12-30-keenable-readme/`
+- Next action: None — completed and archived.
+
+## 调整贡献规范：有权限时文档变更和发版可不提 PR
+
+- ID: TF-20261230-75c820
+- Status: done
+- Priority: normal
+- Owner: Unknown
+- Source: direct user request
+- Kind: capability
+- Added: 2026-12-30
+- Updated: 2026-12-30
+- Goal: 调整贡献规范：有权限时文档变更和发版可不提 PR
+- Task: Not promoted.
+- Next action: 已在 2026-12-30-keenable-readme 工作树中完成并核对贡献规范更新
