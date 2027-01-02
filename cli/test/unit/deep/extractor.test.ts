@@ -10,6 +10,40 @@ vi.mock('child_process', async (importOriginal) => {
 });
 
 describe('ContentExtractor', () => {
+    describe('HTML character encoding', () => {
+        // Raw GBK bytes for 中文测试. A string Response would encode the fixture as UTF-8.
+        const gbk = Buffer.from('d6d0cec4b2e2cad4', 'hex');
+        const utf8 = Buffer.from('中文测试');
+        const page = (text: Buffer, meta = '') => Buffer.concat([
+            Buffer.from(`<html><head>${meta}</head><body><article><p>`),
+            text,
+            Buffer.from('</p></article></body></html>'),
+        ]);
+        const withBom = '\uFEFF' + page(utf8).toString();
+
+        it.each([
+            ['HTTP charset', 'text/html; charset=gbk', page(gbk)],
+            ['HTTP over conflicting meta', 'text/html; CHARSET="GBK"', page(gbk, '<meta charset="utf-8">')],
+            ['HTML charset', 'text/html', page(gbk, '<META CHARSET=GBK>')],
+            ['legacy HTML declaration', 'text/html', page(gbk, '<meta content="text/html; charset=gb2312" http-equiv="Content-Type">')],
+            ['spaces around the legacy charset separator', 'text/html', page(gbk, '<meta http-equiv="Content-Type" content="text/html; charset = GBK">')],
+            ['unknown HTTP charset with valid meta', 'text/html; charset=unknown', page(gbk, '<meta charset="gbk">')],
+            ['unknown charset', 'text/html; charset=unknown', page(utf8, '<meta charset="unknown">')],
+            ['commented declaration', 'text/html', page(utf8, '<!-- <meta charset=gbk> -->')],
+            ['UTF-16 label in ASCII markup', 'text/html', page(utf8, '<meta charset=utf-16>')],
+            ['no declaration', 'text/html', page(utf8)],
+            ['UTF-8 BOM over HTTP', 'text/html; charset=gbk', Buffer.from(withBom)],
+            ['UTF-16LE BOM', 'text/html', Buffer.from(withBom, 'utf16le')],
+            ['UTF-16BE BOM', 'text/html', Buffer.from(withBom, 'utf16le').swap16()],
+        ] as const)('decodes an HTML response with %s', async (_, contentType, bytes) => {
+            vi.stubGlobal('fetch', vi.fn(async () => new Response(bytes, { headers: { 'content-type': contentType } })));
+            try {
+                const result = await new ContentExtractor().extract('https://example.com/article');
+                expect(result).toMatchObject({ content: '中文测试', method: 'defuddle' });
+            } finally { vi.unstubAllGlobals(); }
+        });
+    });
+
     it.each([1, 49, 50, 99, 100])('retains a real extracted body of %i characters', async (size) => {
         const content = '文'.repeat(size);
         execFileAsync.mockReset().mockRejectedValue(new Error('unavailable'));

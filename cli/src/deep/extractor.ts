@@ -12,7 +12,7 @@ import { isIP } from 'net';
 import { lookup } from 'dns/promises';
 import { Defuddle } from 'defuddle/node';
 import { execFile } from 'child_process';
-import { promisify } from 'util';
+import { MIMEType, promisify, TextDecoder } from 'util';
 import { homedir, arch, platform } from 'os';
 import { join } from 'path';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'fs';
@@ -44,6 +44,48 @@ function isNonHtmlContentType(contentType: string): boolean {
         || type.startsWith('image/') || type.startsWith('audio/') || type.startsWith('video/')
         || type === 'application/msword' || type.startsWith('application/vnd.openxmlformats-officedocument.')
         || type.startsWith('application/vnd.ms-');
+}
+
+function contentTypeCharset(value: string | null): string | null {
+    if (!value) return null;
+    // Legacy pages use "charset = GBK", which MIMEType otherwise skips.
+    const normalized = value.replace(/;\s*charset\s*=\s*/i, ';charset=');
+    try { return new MIMEType(normalized).params.get('charset'); }
+    catch { return null; }
+}
+
+function declaredDecoder(charset: string | null): TextDecoder | undefined {
+    if (!charset) return undefined;
+    // An unsupported label must not prevent a later declaration or the UTF-8 fallback.
+    try { return new TextDecoder(charset); }
+    catch { return undefined; }
+}
+
+function htmlDecoder(bytes: Buffer, contentType: string): TextDecoder {
+    // A byte order mark takes precedence over both HTTP and in-document declarations.
+    const prefix = bytes.toString('hex', 0, 3);
+    if (prefix === 'efbbbf') return new TextDecoder('utf-8');
+    if (prefix.startsWith('fffe')) return new TextDecoder('utf-16le');
+    if (prefix.startsWith('feff')) return new TextDecoder('utf-16be');
+
+    const header = declaredDecoder(contentTypeCharset(contentType));
+    if (header) return header;
+
+    // Only inspect the HTML prescan window. Latin-1 preserves ASCII markup byte for
+    // byte, and parsing it avoids mistaking comments or script text for meta tags.
+    const head = bytes.toString('latin1', 0, 1024).toLowerCase();
+    if (head.includes('<meta')) {
+        for (const meta of parseHTML(head).document.querySelectorAll('meta')) {
+            let charset = meta.getAttribute('charset');
+            if (!charset && meta.getAttribute('http-equiv')?.trim() === 'content-type') {
+                charset = contentTypeCharset(meta.getAttribute('content'));
+            }
+            const decoder = declaredDecoder(charset);
+            // A UTF-16 label inside ASCII markup is treated as UTF-8 by the HTML prescan.
+            if (decoder) return decoder.encoding.startsWith('utf-16') ? new TextDecoder() : decoder;
+        }
+    }
+    return new TextDecoder();
 }
 
 function isPublicAddress(host: string): boolean {
@@ -576,7 +618,8 @@ export class ContentExtractor {
         } finally {
             reader.releaseLock();
         }
-        return new TextDecoder().decode(Buffer.concat(chunks, bytes));
+        const body = Buffer.concat(chunks, bytes);
+        return htmlDecoder(body, contentType).decode(body);
     }
 
     async extractFromHtml(html: string, url: string): Promise<ExtractedContent> {
